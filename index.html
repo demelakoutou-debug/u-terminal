@@ -966,38 +966,7 @@ D.series.forEach(function(s){
   b.onclick=function(){vis[s.id]=!vis[s.id];b.className='btn'+(vis[s.id]?' on':'');render();};
   $('tg').appendChild(b);
 });
-/* ═════ FRACTAL : filtre « poussée + écart » (Offline) ═════ */
-var PUSH_GAPS=3;          /* nb max de bougies après le fractal dont l'ouverture doit avoir un écart */
-var PUSH_RULE2=[4];       /* Neighbors 1-2 : la bougie suivante doit faire 4 poussées */
-var PUSH_RULE3=[4,3];     /* Neighbors 3+ : une bougie à 4 poussées ET une autre à 3 poussées */
-var _pkS=0;
-function pushStep(){
-  if(!_pkS){
-    var R=(RAWP&&RAWP.length>1)?RAWP:null,j,d;
-    if(R){for(j=1;j<R.length;j++){d=Math.abs(R[j]-R[j-1]);if(d>1e-9&&(!_pkS||d<_pkS))_pkS=d;}}
-    if(!_pkS)_pkS=-1;
-  }
-  return _pkS;
-}
-function pushOK(i,dir,per,last){
-  if(D.mode!=='candles'||!D.opens)return true;
-  var st=pushStep();if(st<=0)return true;
-  var O=D.opens,P=D.prices,Hh=D.highs,Ll=D.lows,k,q,f;
-  var g=Math.min(per,PUSH_GAPS);
-  for(k=i+1;k<=i+g;k++){
-    if(k>last)return false;
-    if((O[k]-P[k-1])*dir<=0)return false;
-  }
-  var need=(per<=2?PUSH_RULE2:PUSH_RULE3),hi=(per<=2?i+1:Math.min(i+per,last)),cnt=[];
-  for(k=i+1;k<=hi;k++)cnt.push(Math.floor((dir>0?Hh[k]-O[k]:O[k]-Ll[k])/st+1e-6));
-  for(q=0;q<need.length;q++){
-    f=-1;
-    for(k=0;k<cnt.length;k++){if(cnt[k]>=need[q]&&(f<0||cnt[k]<cnt[f]))f=k;}
-    if(f<0)return false;
-    cnt.splice(f,1);
-  }
-  return true;
-}
+
 function fracAt(s,i){
   var per=s.per;
   if(!per) return {u:s.a[i],d:s.b[i],c:false};
@@ -1013,7 +982,6 @@ function fracAt(s,i){
     }
     if(!isU&&!isD)break;
   }
-  if(s.fpush&&(isU||isD)&&!pushOK(i,isD?1:-1,per,last)){isU=false;isD=false;}
   return {u:isU?P[i]:null,d:isD?P[i]:null,c:(cand&&i>last-per)};
 }
 function clamp(){
@@ -1462,7 +1430,7 @@ var FLD={
   sar:[['step','Step',0.0001,0.0001],['max','Max',0.0001,0.0001]],
   ao:[['fast','Fast',1,1],['slow','Slow',1,2]],
   ma:[['period','Period',1,2],['type','Type']],
-  fractal:[['period','Neighbors',1,1],['mode','Mode'],['push','Poussée',1,0]]
+  fractal:[['period','Neighbors',1,1],['mode','Mode']]
 };
 function vSMA(P,per){
   var n=P.length,o=new Array(n).fill(null),sum=0,i;
@@ -1570,14 +1538,14 @@ function vCalc(s,P,H0,L0){
     s.a=o;s.fast=p.fast;s.slow=p.slow;
     s.ref=q.length?(q[Math.min(q.length-1,Math.floor(q.length*0.99))]||q[q.length-1]||1):1;
   }else if(s.kind==='fractal'){
-    s.per=p.period;s.fmode=p.mode||'std';s.fpush=p.push?1:0;      /* le fractal est calculé à la volée par fracAt */
+    s.per=p.period;s.fmode=p.mode||'std';      /* le fractal est calculé à la volée par fracAt */
   }
 }
 function paramsTxt(){
   var t=D.series.map(function(s){
     var p=s.p;if(!p)return null;
     if(s.kind==='sar')return 'SAR '+p.step+'/'+p.max;
-    if(s.kind==='fractal')return 'Fractal '+p.period+(p.mode==='cand'?' (cand.)':'')+(p.push?' +poussée':'');
+    if(s.kind==='fractal')return 'Fractal '+p.period+(p.mode==='cand'?' (cand.)':'');
     if(s.kind==='ma')return String(p.type).toUpperCase()+' '+p.period;
     if(s.kind==='st')return 'ST '+p.period+'\u00d7'+p.mult;
     if(s.kind==='cel')return 'CE '+p.period+'\u00d7'+p.mult;
@@ -1622,8 +1590,7 @@ function openSet(s){
   FLD[s.kind].forEach(function(f){
     var k=f[0],cur=s.p[k];
     if(k==='type')h+=mrow(f[1],'<select id="vm-type"><option value="sma"'+(cur==='sma'?' selected':'')+'>SMA</option><option value="ema"'+(cur==='ema'?' selected':'')+'>EMA</option></select>');
-    else if(k==='push')h+=mrow(f[1],'<select id="vm-push"><option value="0"'+(!cur?' selected':'')+'>Désactivée</option><option value="1"'+(cur?' selected':'')+'>Activée (poussée + écart)</option></select>');
-    else if(k==='mode')h+=mrow((f[1],'<select id="vm-mode"><option value="std"'+(cur!=='cand'?' selected':'')+'>Standard</option><option value="cand"'+(cur==='cand'?' selected':'')+'>Avec candidat</option></select>');
+    else if(k==='mode')h+=mrow(f[1],'<select id="vm-mode"><option value="std"'+(cur!=='cand'?' selected':'')+'>Standard</option><option value="cand"'+(cur==='cand'?' selected':'')+'>Avec candidat</option></select>');
     else h+=mrow(f[1],'<input id="vm-'+k+'" type="number" step="'+f[2]+'" min="'+f[3]+'" value="'+cur+'">');
   });
   $('vm-body').innerHTML=h;
@@ -1634,7 +1601,7 @@ function openSet(s){
 function closeSet(){$('vmod').className='';curS=null;}
 function resetSet(){
   var s=curS;if(!s)return;
-  FLD[s.kind].forEach(function(f){var el=$('vm-'+f[0]);if(el)el.value=(f[0]==='push')?(s.p0.push?1:0):s.p0[f[0]];});
+  FLD[s.kind].forEach(function(f){var el=$('vm-'+f[0]);if(el)el.value=s.p0[f[0]];});
 }
 function okSet(){
   var s=curS;if(!s)return;
@@ -1642,7 +1609,6 @@ function okSet(){
     var k=f[0],el=$('vm-'+k);if(!el)return;
     if(k==='type'){s.p.type=el.value==='ema'?'ema':'sma';return;}
     if(k==='mode'){s.p.mode=el.value==='cand'?'cand':'std';return;}
-    if(k==='push'){s.p.push=el.value==='1'?1:0;return;}
     var v=parseFloat(el.value);
     if(isNaN(v)||v<f[3])v=s.p0[k];
     if(f[2]===1)v=Math.round(v);
@@ -2081,12 +2047,12 @@ function marketBySymbol(s){ return MARKETS.find(m=>m.symbol===s); }
 ════════════════════════════════════════════ */
 /* fields : [clé du paramètre, libellé, pas, minimum] */
 const IND_TYPES = {
-    st:     {name:'SuperTrend',         title:'SuperTrend(ST) Settings',     logo:LOGOS.st,      defaults:{period:10,mult:3},              fields:[['period','Period',1,2],['mult','Mult',0.5,0.5]]},
-    sar:    {name:'Parabolic SAR',      title:'Parabolic SAR Settings',      logo:LOGOS.sar,     defaults:{step:0.02,max:0.2},             fields:[['step','Step',0.0001,0.0001],['max','Max',0.0001,0.0001]]},
-    ao:     {name:'Awesome Oscillator', title:'Awesome Oscillator Settings', logo:LOGOS.ao,      defaults:{fast:5,slow:34},                fields:[['fast','Fast',1,1],['slow','Slow',1,2]]},
-    cel:    {name:'Chandelier Exit',    title:'Chandelier Exit Settings',    logo:LOGOS.cel,     defaults:{period:22,mult:3},              fields:[['period','Period',1,2],['mult','Mult',0.5,0.5]]},
-    ma:     {name:'Moyenne Mobile',     title:'Moyenne Mobile Settings',     logo:LOGOS.ma,      defaults:{period:20,type:'sma'},          fields:[['period','Period',1,2],['type','Type']]},
-    fractal:{name:'Fractal',            title:'Fractal Settings',            logo:LOGOS.fractal, defaults:{period:2,mode:'std',push:0},    fields:[['period','Neighbors',1,1],['mode','Mode'],['push','Poussée',1,0]]}
+    st:     {name:'SuperTrend',         title:'SuperTrend(ST) Settings',     logo:LOGOS.st,      defaults:{period:10,mult:3},       fields:[['period','Period',1,2],['mult','Mult',0.5,0.5]]},
+    sar:    {name:'Parabolic SAR',      title:'Parabolic SAR Settings',      logo:LOGOS.sar,     defaults:{step:0.02,max:0.2},      fields:[['step','Step',0.0001,0.0001],['max','Max',0.0001,0.0001]]},
+    ao:     {name:'Awesome Oscillator', title:'Awesome Oscillator Settings', logo:LOGOS.ao,      defaults:{fast:5,slow:34},         fields:[['fast','Fast',1,1],['slow','Slow',1,2]]},
+    cel:    {name:'Chandelier Exit',    title:'Chandelier Exit Settings',    logo:LOGOS.cel,     defaults:{period:22,mult:3},       fields:[['period','Period',1,2],['mult','Mult',0.5,0.5]]},
+    ma:     {name:'Moyenne Mobile',     title:'Moyenne Mobile Settings',     logo:LOGOS.ma,      defaults:{period:20,type:'sma'},   fields:[['period','Period',1,2],['type','Type']]},
+    fractal:{name:'Fractal',            title:'Fractal Settings',            logo:LOGOS.fractal, defaults:{period:2,mode:'std'},     fields:[['period','Neighbors',1,1],['mode','Mode']]}
 };
 const IND_MENU_ORDER = ['st','sar','ao','cel','ma','fractal','mbo'];
 IND_TYPES.mbo = {
@@ -3416,7 +3382,6 @@ function updateChartData(forceEnd=false){
     const wPrices = V.prices.slice(winStart);
     const wHighs  = V.highs.slice(winStart);
     const wLows   = V.lows.slice(winStart);
-    const wOpens = (candle && V.opens) ? V.opens.slice(winStart) : null;
     const padNull = arr => Array(winStart).fill(null).concat(arr);
     const ds = chart.data.datasets;
 
@@ -3436,7 +3401,7 @@ function updateChartData(forceEnd=false){
         if(inst.type==='sar'){
             ds[d[0]].data=padNull(calculateSAR(wHighs,wLows,p.step,p.max));
         } else if(inst.type==='fractal'){
-            const f=calculateFractals(wPrices,p.period,p.mode,p.push,wOpens,wHighs,wLows), up=padNull(f.up), dn=padNull(f.down);
+            const f=calculateFractals(wPrices,p.period,p.mode), up=padNull(f.up), dn=padNull(f.down);
             ds[d[0]].data=up; ds[d[1]].data=dn;
             if(!firstFractal) firstFractal={up,down:dn,period:p.period};
         } else if(inst.type==='ma'){
@@ -4572,48 +4537,7 @@ function calculateSAR(high,low,step,maxStep){
     }
     return sar;
 }
-/* ───── Fractal : filtre « poussée + écart » (réglage "Poussée" des paramètres du Fractal) ───── */
-const PUSH_GAPS=3;           /* nb max de bougies après le fractal dont l'ouverture doit avoir un écart */
-const PUSH_RULE2=[4];        /* Neighbors 1-2 : la bougie suivante doit faire 4 poussées */
-const PUSH_RULE3=[4,3];      /* Neighbors 3+ : une bougie à 4 poussées ET une autre à 3 poussées */
-const _tkStepCache={};
-function tickStepOf(){
-    const key=currentSymbol;
-    if(_tkStepCache[key]>0) return _tkStepCache[key];
-    const p=ticksData.prices; let m=0;
-    for(let i=1;i<p.length;i++){ const d=Math.abs(p[i]-p[i-1]); if(d>1e-9 && (!m||d<m)) m=d; }
-    if(m>0) _tkStepCache[key]=m;
-    return m;
-}
-function fracPushOK(i,dir,per,last,O,C,H,L,st){
-    const g=Math.min(per,PUSH_GAPS);
-    for(let k=i+1;k<=i+g;k++){
-        if(k>last) return false;
-        if((O[k]-C[k-1])*dir<=0) return false;
-    }
-    const need=(per<=2?PUSH_RULE2:PUSH_RULE3), hi=(per<=2?i+1:Math.min(i+per,last)), cnt=[];
-    for(let k=i+1;k<=hi;k++) cnt.push(Math.floor((dir>0?H[k]-O[k]:O[k]-L[k])/st+1e-6));
-    for(let q=0;q<need.length;q++){
-        let f=-1;
-        for(let k=0;k<cnt.length;k++){ if(cnt[k]>=need[q] && (f<0||cnt[k]<cnt[f])) f=k; }
-        if(f<0) return false;
-        cnt.splice(f,1);
-    }
-    return true;
-}
-function calculateFractals(prices,period,mode,push,opens,highs,lows){
-    const r=calculateFractalsBase(prices,period,mode);
-    if(!push||!opens||!highs||!lows) return r;
-    const st=tickStepOf(); if(!(st>0)) return r;
-    const last=prices.length-1;
-    for(let i=0;i<=last;i++){
-        const isD=r.down[i]!==null, isU=r.up[i]!==null;
-        if(!isD&&!isU) continue;
-        if(!fracPushOK(i,isD?1:-1,period,last,opens,prices,highs,lows,st)){ r.up[i]=null; r.down[i]=null; }
-    }
-    return r;
-}
-function calculateFractalsBase(prices,period,mode){
+function calculateFractals(prices,period,mode){
     const r=calculateFractalsStd(prices,period);
     if(mode!=='cand') return r;
     const n=prices.length, up=r.up, down=r.down;
@@ -4678,9 +4602,9 @@ function exportTicksHTML(){
             series.push({...base, c1:col, a:map(calculateSAR(V.highs,V.lows,p.step,p.max),4)});
             parts.push('SAR '+p.step+'/'+p.max);
         } else if(inst.type==='fractal'){
-            const f=calculateFractals(P,p.period,p.mode,p.push,candle?V.opens:null,candle?V.highs:null,candle?V.lows:null);
-           series.push({...base, c1:col[0], c2:col[1], a:map(f.up,4), b:map(f.down,4),per:p.period, fmode:p.mode||'std', fpush:p.push?1:0});
-            parts.push('Fractal '+p.period+(p.mode==='cand'?' (cand.)':'')+(p.push?' +poussée':''));
+            const f=calculateFractals(P,p.period,p.mode);
+           series.push({...base, c1:col[0], c2:col[1], a:map(f.up,4), b:map(f.down,4), per:p.period, fmode:p.mode||'std'});
+            parts.push('Fractal '+p.period);
         } else if(inst.type==='ma'){
             series.push({...base, c1:col, a:map(p.type==='ema'?calculateEMA(P,p.period):calculateSMA(P,p.period),4)});
             parts.push(String(p.type).toUpperCase()+' '+p.period);
@@ -5063,10 +4987,6 @@ function openIndSettings(uid){
     document.getElementById('ind-modal-title').textContent=cfg.title;
     document.getElementById('ind-modal-body').innerHTML = cfg.fields.map(f=>{
         const key=f[0], cur=inst.p[key];
-        if(key==='push' && inst.type==='fractal')
-            return '<div class="modal-row"><label>'+f[1]+'</label><select id="m-'+key+'">'
-                 + '<option value="0"'+(!cur?' selected':'')+'>Désactivée</option>'
-                 + '<option value="1"'+(cur?' selected':'')+'>Activée (poussée + écart)</option></select></div>';
         if(key==='mode' && inst.type==='fractal')
             return '<div class="modal-row"><label>'+f[1]+'</label><select id="m-'+key+'">'
                  + '<option value="std"'+(cur!=='cand'?' selected':'')+'>Standard</option>'
@@ -5097,7 +5017,6 @@ function confirmIndSettings(){
         const key=f[0], m=document.getElementById('m-'+key); if(!m) return;
         if(key==='type'){ inst.p.type=m.value; return; }
         if(key==='mode'){ inst.p.mode=(m.value==='cand'?'cand':'std'); return; }
-        if(key==='push'){ inst.p.push=(m.value==='1'?1:0); return; }
         let v=parseFloat(m.value);
         if(isNaN(v) || v<f[3]) v=cfg.defaults[key];
         if(f[2]===1) v=Math.round(v);
