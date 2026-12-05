@@ -1900,6 +1900,52 @@ function rpInd(k){
     if(s.b&&t.b)s.b[k]=t.b[k];
   });
 }
+/* ═════ TIME-FRAMES HORS LIGNE : on change de time-frame à partir des ticks exportés ═════ */
+var TFL1=[3,5,8,10,15,25,30,60],TFL2=[4,6,9,12,16,20,31,61];
+function tfName(s){return s===60?'1m':(s===61?'1m1s':s+'sec');}
+/* reconstruit les bougies d'un time-frame (même règle que l'app : tranches alignées sur l'heure serveur) */
+function tfBuild(tf){
+  var e=[],o=[],h=[],l=[],c=[],b=-1,k=-1,i,p,bk;
+  for(i=0;i<NT;i++){
+    bk=Math.floor(RAWE[i]/tf);p=RAWP[i];
+    if(bk===b){if(p>h[k])h[k]=p;if(p<l[k])l[k]=p;c[k]=p;}
+    else{b=bk;k++;e.push(bk*tf);o.push(p);h.push(p);l.push(p);c.push(p);}
+  }
+  return {e:e,o:o,h:h,l:l,c:c};
+}
+/* tf = 0 pour les ticks, sinon la durée de la bougie en secondes */
+function setTF(tf){
+  if(tf===(D.mode==='ticks'?0:D.tf))return;
+  if(RP.pick||RP.on)rpExit();
+  if(tf===0){
+    D.mode='ticks';D.epochs=RAWE;D.prices=RAWP;D.opens=null;D.highs=null;D.lows=null;
+  }else{
+    var C=tfBuild(tf);
+    D.mode='candles';D.tf=tf;D.epochs=C.e;D.prices=C.c;D.opens=C.o;D.highs=C.h;D.lows=C.l;
+  }
+  NA=D.prices.length;setN(NA);
+  TICKMODE=(D.mode==='candles'&&NA>1&&NT>1&&NT===RAWP.length);
+  D.series.forEach(vRecalc);
+  if(typeof TC!=='undefined'){TC.t=[];TC.draft=null;TC.hovI=null;}   /* les tracés (Chart Tools) sont accrochés à des points précis */
+  hover=null;goEnd(220);setHead();render();
+}
+var tfCss=document.createElement('style');
+tfCss.textContent='#tfsel{background:#1c2030;border:1px solid #2f3650;color:#c8cdd8;border-radius:6px;padding:6px 8px;font-size:11px;font-weight:600;cursor:pointer;outline:none}#tfsel:focus{border-color:#3d7eff}#tfsel option{background:#141720;color:#c8cdd8}';
+document.head.appendChild(tfCss);
+var tfs=document.createElement('select');tfs.id='tfsel';
+(function(){
+  var h='<option value="0">Ticks</option>';
+  TFL1.forEach(function(s){h+='<option value="'+s+'">'+tfName(s)+'</option>';});
+  h+='<option disabled>\u2500\u2500\u2500\u2500\u2500\u2500</option>';
+  TFL2.forEach(function(s){h+='<option value="'+s+'">'+tfName(s)+'</option>';});
+  tfs.innerHTML=h;
+})();
+tfs.value=(D.mode==='ticks')?'0':String(D.tf);
+tfs.onchange=function(){var v=parseInt(this.value);this.blur();setTF(v);};   /* blur : les flèches du clavier ne changent plus le time-frame par erreur */
+$('top').insertBefore(tfs,mb);
+if(NT>1&&NT===RAWP.length&&D.series.every(function(s){return !!s.p;})){mb.style.display='none';}   /* l'ancien bouton Ticks/Bougies est remplacé par le menu */
+else{tfs.style.display='none';}
+
 function rpIndRestore(k){
   D.series.forEach(function(s){
     if(!s.fa)return;
@@ -4588,8 +4634,8 @@ function exportTicksHTML(){
         epochs, prices: map(P,4), series,
         mode: candle ? 'candles' : 'ticks', tf: candleTF,
         opens: candle ? map(V.opens,4) : null, highs: candle ? map(V.highs,4) : null, lows: candle ? map(V.lows,4) : null,
-        rawE: candle ? ticksData.epochs.filter(e=>e>=V.epochs[0]) : null,
-        rawP: candle ? ticksData.prices.filter((p,i)=>ticksData.epochs[i]>=V.epochs[0]) : null,
+        rawE: ticksData.epochs.slice(),
+        rawP: ticksData.prices.map(v=>+(+v).toFixed(4)),
         paramsText: parts.length ? parts.join(' · ') : 'aucun indicateur'
     };
 
