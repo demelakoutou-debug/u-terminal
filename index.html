@@ -1593,7 +1593,7 @@ function openSet(s){
   FLD[s.kind].forEach(function(f){
     var k=f[0],cur=s.p[k];
     if(k==='type')h+=mrow(f[1],'<select id="vm-type"><option value="sma"'+(cur==='sma'?' selected':'')+'>SMA</option><option value="ema"'+(cur==='ema'?' selected':'')+'>EMA</option></select>');
-    else if(k==='mode')h+=mrow(f[1],'<select id="vm-mode"><option value="std"'+(cur!=='cand'?' selected':'')+'>Standard</option><option value="cand"'+(cur==='cand'?' selected':'')+'>Avec candidat</option></select>');
+    else if(k==='mode')h+=mrow(f[1],'<select id="vm-mode"><option value="std"'+(cur!=='cand'?' selected':'')+'>Standard</option><option value="cand"'+(cur==='cand'?' selected':'')+'>Repaint</option></select>');
     else h+=mrow(f[1],'<input id="vm-'+k+'" type="number" step="'+f[2]+'" min="'+f[3]+'" value="'+cur+'">');
   });
   $('vm-body').innerHTML=h;
@@ -5216,7 +5216,7 @@ function openIndSettings(uid){
         if(key==='mode' && inst.type==='fractal')
             return '<div class="modal-row"><label>'+f[1]+'</label><select id="m-'+key+'">'
                  + '<option value="std"'+(cur!=='cand'?' selected':'')+'>Standard</option>'
-                 + '<option value="cand"'+(cur==='cand'?' selected':'')+'>Avec candidat</option></select></div>';
+                 + '<option value="cand"'+(cur==='cand'?' selected':'')+'>Repaint</option></select></div>';
         if(key==='type' && inst.type==='ma')
             return '<div class="modal-row"><label>'+f[1]+'</label><select id="m-'+key+'">'
                  + '<option value="sma"'+(cur==='sma'?' selected':'')+'>SMA</option>'
