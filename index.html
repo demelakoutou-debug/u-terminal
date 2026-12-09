@@ -798,6 +798,8 @@
                 <div class="set-sel-wrap" id="set-tie-wrap"><select id="set-tie-mode" class="set-sel" onchange="onUiSettingChange()"><option value="normal">normal trade</option><option value="reverse">reverse trade</option></select></div></div>
                     <div class="set-row"><span class="set-lbl">Double Trade</span>
                 <label class="toggle-switch"><input type="checkbox" id="set-dtr" onchange="onUiSettingChange()"><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+            <div class="set-row"><span class="set-lbl">Crosshair</span>
+                <label class="toggle-switch"><input type="checkbox" id="set-cross" onchange="onUiSettingChange()"><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
             <div class="set-row"><span class="set-lbl">Symbol BG</span>
                 <label class="toggle-switch"><input type="checkbox" id="set-bg" onchange="onUiSettingChange()"><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
                     <div class="set-row"><span class="set-lbl">Sound FX</span>
@@ -3524,7 +3526,7 @@ function initChart(){
                 annotation:{ annotations:{} }
             }
         },
-        plugins:[smoothScrollPlugin, mboPlugin, candlePlugin, smoothTipPlugin, tradeMarkPlugin, hLinePlugin]
+        plugins:[smoothScrollPlugin, mboPlugin, candlePlugin, smoothTipPlugin, tradeMarkPlugin, hLinePlugin, crosshairPlugin]
     });
     const gradCtx=document.getElementById('cryptoChart').getContext('2d');
     const gradient=gradCtx.createLinearGradient(0,0,0,400);
@@ -5689,7 +5691,7 @@ window.addEventListener('pagehide', saveTicksCache);
    Les choix sont sauvegardés et retrouvés au rechargement.
 ════════════════════════════════════════════ */
 const UI_SETTINGS_KEY = 'unitie_ui_settings_v1';
-let uiSet = {gaps:true, dbl:true, bg:true, sfx:true, tie:'reverse', dtr:true};
+let uiSet = {gaps:true, dbl:true, bg:true, sfx:true, tie:'reverse', dtr:true, cross:true};
 const SYMBOL_BG = {
     '100':'1-STEP-INDEX-100-BG.png',
     '200':'2-STEP-INDEX-200-BG.png',
@@ -5702,7 +5704,7 @@ function loadUiSettings(){
         const raw = localStorage.getItem(UI_SETTINGS_KEY);
         if(raw){
             const s = JSON.parse(raw);
-            uiSet = {gaps:s.gaps!==false, dbl:s.dbl!==false, bg:s.bg!==false, sfx:s.sfx!==false, tie:(s.tie==='normal'?'normal':'reverse'), dtr:s.dtr!==false};
+            uiSet = {gaps:s.gaps!==false, dbl:s.dbl!==false, bg:s.bg!==false, sfx:s.sfx!==false, tie:(s.tie==='normal'?'normal':'reverse'), dtr:s.dtr!==false, cross:s.cross!==false};
         }
     }catch(e){}
 }
@@ -5734,6 +5736,7 @@ function openSettings(){
     document.getElementById('set-tie-mode').value = uiSet.tie;
     document.getElementById('set-menu').classList.add('open');
     document.getElementById('set-dtr').checked = uiSet.dtr;
+    document.getElementById('set-cross').checked = uiSet.cross;
 }
 function closeSettings(){
     document.getElementById('set-menu').classList.remove('open');
@@ -5745,6 +5748,9 @@ function onUiSettingChange(){
     uiSet.gaps = document.getElementById('set-gaps').checked;
     uiSet.dbl  = document.getElementById('set-dbl').checked;
     uiSet.bg   = document.getElementById('set-bg').checked;
+    uiSet.cross = document.getElementById('set-cross').checked;
+    if(!uiSet.cross) crossPt = null;
+    if(chart) chart.draw();
     applyUiSettings();
     saveUiSettings();
 }
@@ -6718,6 +6724,107 @@ window.addEventListener('keydown',(e)=>{
     if(e.key!=='Escape') return;
     closeChartTools();
     if(hlineMode){ setHlineMode(false); refreshToolBtn(); }
+});
+/* ════════════════════════════════════════════
+   CROSSHAIR — réticule + infos du tick / de la bougie (comme l'Offline Backtest)
+   Activable / désactivable dans MAIN SETTINGS
+════════════════════════════════════════════ */
+let crossPt = null, _crossRaf = 0;
+function crossFmt(v,d){ return (v==null || isNaN(v)) ? '-' : (+v).toFixed(d==null?2:d); }
+function crossDateStr(ep){
+    if(ep==null) return '--';
+    const d=new Date(ep*1000), p=n=>(n<10?'0':'')+n;
+    return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+formatTime(ep);
+}
+/* Lignes du cadre : chaque ligne = liste de [texte, couleur] */
+function crossRows(i){
+    const V=VD(), ds=chart.data.datasets, p=V.prices[i], candle=chartMode==='candles';
+    const GR='#18d14a', RD='#ff4d6a', TX='#c8cdd8', MU='#8b93a7', WH='#ffffff';
+    const rows=[];
+    rows.push([['#'+(i+1)+' · '+crossDateStr(V.epochs[i]), WH]]);
+    const pr=[['Prix ',MU],[crossFmt(p),WH]];
+    if(i>0){
+        const dl=p-V.prices[i-1];
+        pr.push([dl>0 ? '  ▲ +'+crossFmt(dl) : dl<0 ? '  ▼ '+crossFmt(dl) : '  = 0', dl>0?GR:dl<0?RD:MU]);
+    }
+    rows.push(pr);
+    if(candle){
+        rows.push([['O ',MU],[crossFmt(V.opens[i]),TX],['  H ',MU],[crossFmt(V.highs[i]),TX],
+                   ['  L ',MU],[crossFmt(V.lows[i]),TX],['  C ',MU],[crossFmt(p),WH]]);
+    }
+    activeInds().forEach(inst=>{
+        if(inst.hidden || !inst.ds || inst.type==='mbo') return;
+        const d=inst.ds, name=_gapLabel(inst);
+        const col=indColor(inst.type, inst.v||0);
+        const c0=Array.isArray(col)?col[0]:col, c1=Array.isArray(col)?col[1]:col;
+        const g=k=>{ const a=(ds[k]||{}).data; return a ? a[i] : null; };
+        const add=(lbl,v,c,dec)=>{ if(v!=null && !isNaN(v)) rows.push([[lbl+' ',c],[crossFmt(v,dec),TX]]); };
+        if(inst.type==='sar' || inst.type==='ma') add(name, g(d[0]), c0);
+        else if(inst.type==='fractal'){ add(name+' ▲', g(d[0]), c0); add(name+' ▼', g(d[1]), c1); }
+        else if(inst.type==='st'){ add(name+' haussier', g(d[0]), c0); add(name+' baissier', g(d[1]), c1); }
+        else if(inst.type==='cel'){ add(name+' long', g(d[0]), c0); add(name+' short', g(d[1]), c1); }
+        else if(inst.type==='ao') add(name, g(d[0]), c0, 4);
+    });
+    return rows;
+}
+const crosshairPlugin = {
+    id:'crosshairPlugin',
+    afterDraw(c){
+        if(!uiSet.cross || !crossPt) return;
+        if(trendlineMode || hlineMode || yDrag.active || draggingHandle || hlDrag) return;
+        const V=VD(), n=V.prices.length, xs=c.scales.x, ys=c.scales.y, ca=c.chartArea;
+        if(!n || !xs || !ys || !ca) return;
+        if(crossPt.mx<ca.left || crossPt.mx>ca.right || crossPt.my<ca.top || crossPt.my>ca.bottom) return;
+        const i=Math.round(xs.getValueForPixel(crossPt.mx));
+        if(!(i>=0 && i<=n-1)) return;                       // zone vide à droite du dernier tick
+        const price=V.prices[i];
+        const x=xs.getPixelForValue(i), y=ys.getPixelForValue(price);
+        const ctx=c.ctx;
+        ctx.save();
+        /* lignes + point */
+        ctx.beginPath(); ctx.rect(ca.left,ca.top,ca.right-ca.left,ca.bottom-ca.top); ctx.clip();
+        ctx.strokeStyle='rgba(200,205,216,.35)'; ctx.lineWidth=1; ctx.setLineDash([4,3]);
+        ctx.beginPath();
+        ctx.moveTo(x,ca.top); ctx.lineTo(x,ca.bottom);
+        ctx.moveTo(ca.left,y); ctx.lineTo(ca.right,y);
+        ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle='#3d7eff'; ctx.beginPath(); ctx.arc(x,y,3.5,0,Math.PI*2); ctx.fill();
+        ctx.restore();
+        ctx.save();
+        /* tag de prix sur l'axe */
+        if(y>=ca.top && y<=ca.bottom){
+            const t=fmt1(price);
+            ctx.font='700 10px "JetBrains Mono",monospace';
+            const w=ctx.measureText(t).width+12;
+            ctx.fillStyle='#3a4260'; _rr(ctx,ca.right+2,y-8,w,16,4); ctx.fill();
+            ctx.fillStyle='#ffffff'; ctx.textAlign='left'; ctx.textBaseline='middle';
+            ctx.fillText(t,ca.right+8,y+.5);
+        }
+        /* cadre d'infos, collé au curseur */
+        const rows=crossRows(i);
+        ctx.font='11px "JetBrains Mono",monospace'; ctx.textAlign='left'; ctx.textBaseline='middle';
+        let maxW=0;
+        rows.forEach(r=>{ let w=0; r.forEach(s=>{ w+=ctx.measureText(s[0]).width; }); if(w>maxW) maxW=w; });
+        const LH=16, PAD=8, bw=maxW+PAD*2, bh=rows.length*LH+PAD*2;
+        let bx=x+18; if(bx+bw>ca.right-4) bx=x-18-bw; if(bx<ca.left+4) bx=ca.left+4;
+        let by=y-bh/2; by=Math.max(ca.top+4, Math.min(ca.bottom-bh-4, by));
+        ctx.fillStyle='rgba(20,23,32,.94)'; _rr(ctx,bx,by,bw,bh,8); ctx.fill();
+        ctx.strokeStyle='#2f3650'; ctx.lineWidth=1; ctx.stroke();
+        rows.forEach((r,k)=>{
+            let tx=bx+PAD; const ty=by+PAD+k*LH+LH/2;
+            r.forEach(s=>{ ctx.fillStyle=s[1]; ctx.fillText(s[0],tx,ty); tx+=ctx.measureText(s[0]).width; });
+        });
+        ctx.restore();
+    }
+};
+_tlCanvas.addEventListener('mousemove',e=>{
+    if(!uiSet.cross) return;
+    const q=getEventXY(e);
+    crossPt={mx:q.mx, my:q.my};
+    if(!_crossRaf) _crossRaf=requestAnimationFrame(()=>{ _crossRaf=0; if(chart) chart.draw(); });
+});
+_tlCanvas.addEventListener('mouseleave',()=>{
+    if(crossPt){ crossPt=null; if(chart) chart.draw(); }
 });
 
 bootUnitie().catch(function(e){ console.warn(e); });
