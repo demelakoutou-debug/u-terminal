@@ -6826,6 +6826,25 @@ _tlCanvas.addEventListener('mousemove',e=>{
 _tlCanvas.addEventListener('mouseleave',()=>{
     if(crossPt){ crossPt=null; if(chart) chart.draw(); }
 });
+/* ════════════════════════════════════════════
+   RACCOURCIS CLAVIER — H = haut (RISE / CALLE) · B = bas (FALL / PUTE)
+════════════════════════════════════════════ */
+window.addEventListener('keydown', e=>{
+    if(e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = String(e.key).toLowerCase();
+    if(k!=='h' && k!=='b') return;
+    /* pas de trade pendant la saisie de texte (les champs numériques mise / durée restent autorisés) */
+    const el = document.activeElement;
+    if(el){
+        const tag = el.tagName;
+        if(tag==='TEXTAREA' || tag==='SELECT' || el.isContentEditable) return;
+        if(tag==='INPUT' && el.type!=='number') return;
+    }
+    /* pas de trade si une fenêtre / page est ouverte par-dessus le terminal */
+    if(document.querySelector('.menu-overlay.open, #ind-modal.open, #landing.open, #badge-page.open')) return;
+    e.preventDefault();
+    placeTrade(k==='h' ? 'up' : 'dn');
+});
 
 bootUnitie().catch(function(e){ console.warn(e); });
 </script>
