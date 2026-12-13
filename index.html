@@ -6832,7 +6832,7 @@ _tlCanvas.addEventListener('mouseleave',()=>{
 window.addEventListener('keydown', e=>{
     if(e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = String(e.key).toLowerCase();
-    if(k!=='P' && k!=='a') return;
+    if(k!=='h' && k!=='b') return;
     /* pas de trade pendant la saisie de texte (les champs numériques mise / durée restent autorisés) */
     const el = document.activeElement;
     if(el){
@@ -6843,7 +6843,7 @@ window.addEventListener('keydown', e=>{
     /* pas de trade si une fenêtre / page est ouverte par-dessus le terminal */
     if(document.querySelector('.menu-overlay.open, #ind-modal.open, #landing.open, #badge-page.open')) return;
     e.preventDefault();
-    placeTrade(k==='p' ? 'up' : 'dn');
+    placeTrade(k==='h' ? 'up' : 'dn');
 });
 
 bootUnitie().catch(function(e){ console.warn(e); });
