@@ -6828,11 +6828,13 @@ _tlCanvas.addEventListener('mouseleave',()=>{
 });
 /* ════════════════════════════════════════════
    RACCOURCIS CLAVIER — P = haut (RISE / CALLE) · A = bas (FALL / PUTE)
+   Pour changer de touche, modifie seulement les 2 lettres ci-dessous.
 ════════════════════════════════════════════ */
+const KEY_UP = 'p', KEY_DOWN = 'a';
 window.addEventListener('keydown', e=>{
     if(e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = String(e.key).toLowerCase();
-    if(k!=='h' && k!=='b') return;
+    if(k!==KEY_UP && k!==KEY_DOWN) return;
     /* pas de trade pendant la saisie de texte (les champs numériques mise / durée restent autorisés) */
     const el = document.activeElement;
     if(el){
@@ -6843,7 +6845,8 @@ window.addEventListener('keydown', e=>{
     /* pas de trade si une fenêtre / page est ouverte par-dessus le terminal */
     if(document.querySelector('.menu-overlay.open, #ind-modal.open, #landing.open, #badge-page.open')) return;
     e.preventDefault();
-    placeTrade(k==='h' ? 'up' : 'dn');
+    if(k!=='p' && k!=='a') return;
+ placeTrade(k==='p' ? 'up' : 'dn');
 });
 
 bootUnitie().catch(function(e){ console.warn(e); });
