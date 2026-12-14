@@ -3680,11 +3680,34 @@ function _gapSpan(v,dec){
     const cls = v>0.00001 ? 'up' : (v<-0.00001 ? 'dn' : '');
     return '<span class="gv '+cls+'">'+(v>=0?'+':'−')+Math.abs(v).toFixed(dec)+'</span>';
 }
+/* Écart-type des bougies (ou des ticks) eux-mêmes */
+const STD_N = 20;   // nombre de bougies / ticks pris pour le calcul
+function candleStdHTML(){
+    const V=VD(), n=V.prices.length;
+    if(n<STD_N) return '';
+    const candle = chartMode==='candles';
+    const sd=a=>{
+        let m=0; a.forEach(v=>{ m+=v; }); m/=a.length;
+        let s=0; a.forEach(v=>{ s+=(v-m)*(v-m); });
+        return {m:m, s:Math.sqrt(s/a.length)};
+    };
+    const cl=V.prices.slice(n-STD_N), r=sd(cl);
+    const z = r.s>0 ? (cl[cl.length-1]-r.m)/r.s : 0;
+    const zc = z>0.00001 ? 'up' : (z<-0.00001 ? 'dn' : '');
+    let h='<div class="gap-chip" title="Écart-type des clôtures sur les '+STD_N+' derniers '+(candle?'bougies':'ticks')+' ; Z = position de la dernière valeur"><i style="background:#3d7eff"></i><span>σ '+STD_N+'</span><span class="gv">'+r.s.toFixed(2)+'</span><span>Z</span><span class="gv '+zc+'">'+(z>=0?'+':'−')+Math.abs(z).toFixed(2)+'</span></div>';
+    if(candle){
+        const rg=[];
+        for(let i=n-STD_N;i<n;i++) rg.push(V.highs[i]-V.lows[i]);
+        const q=sd(rg);
+        h+='<div class="gap-chip" title="Amplitude H−L des '+STD_N+' dernières bougies : moyenne ± écart-type"><i style="background:#ffaa40"></i><span>σ amp</span><span class="gv">'+q.m.toFixed(2)+'</span><span>±</span><span class="gv">'+q.s.toFixed(2)+'</span></div>';
+    }
+    return h;
+}
 function updateIndGaps(){
     const el=document.getElementById('ind-gaps');
     if(!el) return;
     const V=VD(), n=V.prices.length;
-    const inds=activeInds().filter(i=>!i.hidden && i.ds && i.type!=='mbo');
+    const inds=[];
     let html='';
     if(chart && n && inds.length){
         const price=V.prices[n-1], ds=chart.data.datasets;
@@ -3711,6 +3734,7 @@ function updateIndGaps(){
                 + '<i style="background:'+col+'"></i><span>'+_gapLabel(inst)+'</span>'+vals+'</div>';
         });
     }
+    html = candleStdHTML() + html;
     if(html!==_gapHtml){ _gapHtml=html; el.innerHTML=html; }
 }
 
