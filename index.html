@@ -3680,61 +3680,24 @@ function _gapSpan(v,dec){
     const cls = v>0.00001 ? 'up' : (v<-0.00001 ? 'dn' : '');
     return '<span class="gv '+cls+'">'+(v>=0?'+':'−')+Math.abs(v).toFixed(dec)+'</span>';
 }
-/* Écart-type des bougies (ou des ticks) eux-mêmes */
-const STD_N = 20;   // nombre de bougies / ticks pris pour le calcul
-function candleStdHTML(){
-    const V=VD(), n=V.prices.length;
-    if(n<STD_N) return '';
-    const candle = chartMode==='candles';
-    const sd=a=>{
-        let m=0; a.forEach(v=>{ m+=v; }); m/=a.length;
-        let s=0; a.forEach(v=>{ s+=(v-m)*(v-m); });
-        return {m:m, s:Math.sqrt(s/a.length)};
-    };
-    const cl=V.prices.slice(n-STD_N), r=sd(cl);
-    const z = r.s>0 ? (cl[cl.length-1]-r.m)/r.s : 0;
-    const zc = z>0.00001 ? 'up' : (z<-0.00001 ? 'dn' : '');
-    let h='<div class="gap-chip" title="Écart-type des clôtures sur les '+STD_N+' derniers '+(candle?'bougies':'ticks')+' ; Z = position de la dernière valeur"><i style="background:#3d7eff"></i><span>σ '+STD_N+'</span><span class="gv">'+r.s.toFixed(2)+'</span><span>Z</span><span class="gv '+zc+'">'+(z>=0?'+':'−')+Math.abs(z).toFixed(2)+'</span></div>';
-    if(candle){
-        const rg=[];
-        for(let i=n-STD_N;i<n;i++) rg.push(V.highs[i]-V.lows[i]);
-        const q=sd(rg);
-        h+='<div class="gap-chip" title="Amplitude H−L des '+STD_N+' dernières bougies : moyenne ± écart-type"><i style="background:#ffaa40"></i><span>σ amp</span><span class="gv">'+q.m.toFixed(2)+'</span><span>±</span><span class="gv">'+q.s.toFixed(2)+'</span></div>';
-    }
-    return h;
-}
+const ECART_SEUIL = 0.5;   // seuil des bougies : -0.5 / +0.5
 function updateIndGaps(){
     const el=document.getElementById('ind-gaps');
     if(!el) return;
-    const V=VD(), n=V.prices.length;
-    const inds=[];
+    const C=getCandleView(currentSymbol, candleTF), n=C.prices.length;   // bougies, même si le graphique est en ticks
     let html='';
-    if(chart && n && inds.length){
-        const price=V.prices[n-1], ds=chart.data.datasets;
-        const dat=k=>((ds[k]||{}).data)||[];
-        inds.forEach(inst=>{
-            const d=inst.ds;
-            let col=indColor(inst.type, inst.v||0); if(Array.isArray(col)) col=col[0];
-            let vals='';
-            if(inst.type==='fractal'){
-                const hi=_lastNonNull(dat(d[0])), lo=_lastNonNull(dat(d[1]));
-                vals='<span>▲</span>'+_gapSpan(hi==null?null:price-hi,1)+'<span>▼</span>'+_gapSpan(lo==null?null:price-lo,1);
-            } else if(inst.type==='ao'){
-                const a=dat(d[0]);
-                vals=_gapSpan(a.length?a[a.length-1]:null,2);
-            } else if(inst.type==='st' || inst.type==='cel'){
-                const a=dat(d[0]), b=dat(d[1]), k=Math.max(a.length,b.length)-1;
-                let lv=a[k]; if(lv==null) lv=b[k];
-                vals=_gapSpan(lv==null?null:price-lv,1);
-            } else {
-                const a=dat(d[0]), lv=a.length?a[a.length-1]:null;
-                vals=_gapSpan(lv==null?null:price-lv,1);
-            }
-            html+='<div class="gap-chip" title="'+IND_TYPES[inst.type].name+' — écart prix − indicateur (points)">'
-                + '<i style="background:'+col+'"></i><span>'+_gapLabel(inst)+'</span>'+vals+'</div>';
-        });
+    if(n){
+        const chip=(titre,i)=>{
+            const v=Math.round((C.prices[i]-C.opens[i])*100)/100;        // clôture − ouverture
+            const haut=v>=ECART_SEUIL, bas=v<=-ECART_SEUIL;
+            const col=haut?'#18d14a':bas?'#ff4d6a':'#5a6480';
+            const fond=haut?'background:rgba(24,209,74,.22);':bas?'background:rgba(255,77,106,.22);':'';
+            return '<div class="gap-chip" style="border-color:'+col+';'+fond+'" title="Clôture − ouverture de la bougie (seuils ±'+ECART_SEUIL+')">'
+                 + '<i style="background:'+col+'"></i><span>'+titre+'</span>'+_gapSpan(v,1)+'</div>';
+        };
+        html=chip('Bougie '+tfLabel(candleTF), n-1);      // bougie en cours
+        if(n>1) html+=chip('Précédente', n-2);            // dernière bougie fermée
     }
-    html = candleStdHTML() + html;
     if(html!==_gapHtml){ _gapHtml=html; el.innerHTML=html; }
 }
 
