@@ -3520,7 +3520,7 @@ function initChart(){
             plugins:{
                 legend:{display:false},tooltip:{enabled:false},
                 zoom:{
-                    pan:{enabled:true,mode:'x',threshold:5,onPanComplete:()=>pauseAutoScrollFromGesture()},
+                    pan:{enabled:true,mode:'x',threshold:5,onPan:()=>syncAutoScrollFromView(false),onPanComplete:()=>syncAutoScrollFromView(true)},
                     zoom:{wheel:{enabled:true,speed:0.18},pinch:{enabled:true},mode:'x',onZoomComplete:onChartZoomDone}
                 },
                 annotation:{ annotations:{} }
@@ -5372,6 +5372,22 @@ function pauseAutoScrollFromGesture(){
     autoScrollEnabled=false;
     applyAutoScrollUI();
     persistAutoScroll();
+}
+/* Auto-scroll automatique : coupé dès qu'on remonte dans le passé,
+   réactivé quand le bord droit du graphique rejoint le dernier tick / la dernière bougie. */
+function syncAutoScrollFromView(snap){
+    if(suppressAutoScrollOff>0 || !chart) return;
+    const V=VD(), n=V.prices.length;
+    const xs=chart.scales.x;
+    if(!n || !xs || !isFinite(xs.min) || !isFinite(xs.max)) return;
+    const win=winForWidth(xs.max-xs.min);
+    const tMax=n+padForWin(win)-1;
+    const atLive = xs.max >= tMax-1;
+    if(atLive!==autoScrollEnabled){
+        autoScrollEnabled=atLive;
+        applyAutoScrollUI();
+    }
+    if(snap && autoScrollEnabled) scrollToEnd(true);
 }
 function scrollToEnd(force){
     if(!autoScrollEnabled && !force) return;
