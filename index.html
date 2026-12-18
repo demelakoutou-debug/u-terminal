@@ -5027,7 +5027,7 @@ function exportTicksHTML(){
 
     inds.forEach((inst,k)=>{ if(series[k]) series[k].p = JSON.parse(JSON.stringify(inst.p)); });
 
-    const mk = marketBySymbol(currentSymbol) || marketByKey(activeTab().key);
+    const mk = marketByKey(activeTab().key) || marketBySymbol(currentSymbol);
     const epochs = new Array(n);
     for(let i=0;i<n;i++) epochs[i] = V.epochs[i] != null ? V.epochs[i] : null;
     const data = {
@@ -5233,6 +5233,7 @@ function activateTab(id){
     if(prev && prev!==t){ prev.mode=chartMode; prev.tf=candleTF; prev.rk=renkoMode; prev.bl=blockMode; prev.bk=brickSize; }
     t.mode=t.mode||'ticks'; t.tf=t.tf||5;
     chartMode=t.mode; candleTF=t.tf; renkoMode=(!!t.rk && chartMode==='candles'); blockMode=(!!t.bl && chartMode==='candles' && !renkoMode); brickSize=t.bk||0.5; renderChartCtrl();
+    currentSymbol=marketByKey(t.key).symbol;
     ticksData=getMD(currentSymbol);
     trendlines=t.trendlines||(t.trendlines=[]); trendlineDraft=null; draggingHandle=null;
     hLines=t.hLines||(t.hLines=[]); hlHover=null; hlDrag=null;
