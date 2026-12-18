@@ -674,10 +674,6 @@
                 <button class="cc-btn" id="cc-tf-btn" onclick="toggleChartMenu('tf',event)"><span id="cc-tf-txt">5sec</span><span class="cc-arrow">▼</span></button>
                 <div class="cc-menu" id="cc-tf-menu"></div>
             </div>
-                        <div class="cc-wrap" id="cc-bk-wrap" style="display:none">
-                <button class="cc-btn" id="cc-bk-btn" onclick="toggleChartMenu('bk',event)"><span>Brick</span><span id="cc-bk-txt">0.5</span><span class="cc-arrow">▼</span></button>
-                <div class="cc-menu" id="cc-bk-menu"></div>
-            </div>
             <div id="ind-gaps"></div>
         </div>
 
@@ -1295,7 +1291,7 @@ window.addEventListener('orientationchange',function(){setTimeout(fit,200);});
 /* ═════ REPLAY (Offline Backtest) ═════ */
 var RP={on:false,pick:false,pickIdx:null,playing:false,speed:1,timer:0,part:null,t:0};
 var RAWE=D.rawE||[], RAWP=D.rawP||[], NT=RAWE.length;
-var TICKMODE=(D.mode==='candles' && !D.rk && NA>1 && NT>1 && NT===RAWP.length);
+var TICKMODE=(D.mode==='candles' && NA>1 && NT>1 && NT===RAWP.length);
 var RP_SP=[-4,-3,-2,1,2,3,4];
 function setN(n){N=n;HI=N+10;}
 var IC={
@@ -1562,8 +1558,8 @@ function paramsTxt(){
   return t.length?t.join(' \u00b7 '):D.paramsText;
 }
 function setHead(){
-  $('sym').textContent=D.name+(D.mode==='candles'?' \u00b7 '+D.tf+(D.bl?' ticks':'s'):(DC.mode==='candles'?' \u00b7 ticks':''));
-  $('meta').textContent=NA+(D.mode==='candles'?(D.rk?' briques Renko '+D.rk+' ('+D.tf+'s)':(D.bl?' blocs de '+D.tf+' ticks':' bougies '+D.tf+'s')):' ticks')+(NA?(' \u00b7 '+fD(D.epochs[0])+' '+fT(D.epochs[0])+' \u2192 '+fD(D.epochs[NA-1])+' '+fT(D.epochs[NA-1])):'')+' \u00b7 '+paramsTxt()+" \u00b7 heure locale de l'appareil";
+  $('sym').textContent=D.name+(D.mode==='candles'?' \u00b7 '+D.tf+'s':(DC.mode==='candles'?' \u00b7 ticks':''));
+  $('meta').textContent=NA+(D.mode==='candles'?' bougies '+D.tf+'s':' ticks')+(NA?(' \u00b7 '+fD(D.epochs[0])+' '+fT(D.epochs[0])+' \u2192 '+fD(D.epochs[NA-1])+' '+fT(D.epochs[NA-1])):'')+' \u00b7 '+paramsTxt()+" \u00b7 heure locale de l'appareil";
 }
 function buildTg(){
   var tg=$('tg');tg.innerHTML='';
@@ -1909,19 +1905,9 @@ function rpInd(k){
 }
 /* ═════ TIME-FRAMES HORS LIGNE : on change de time-frame à partir des ticks exportés ═════ */
 var TFL1=[3,5,8,10,15,25,30,60],TFL2=[4,6,9,12,16,20,31,61];
-function tfName(s){if(D.bl)return s+' ticks';return s===60?'1m':(s===61?'1m1s':s+'sec');}
+function tfName(s){return s===60?'1m':(s===61?'1m1s':s+'sec');}
 /* reconstruit les bougies d'un time-frame (même règle que l'app : tranches alignées sur l'heure serveur) */
-function blkBuild(n){
-  var e=[],o=[],h=[],l=[],c=[],k=-1,cnt=0,i,p;
-  for(i=0;i<NT;i++){
-    p=RAWP[i];
-    if(k>=0&&cnt<n){if(p>h[k])h[k]=p;if(p<l[k])l[k]=p;c[k]=p;cnt++;}
-    else{k++;cnt=1;e.push(RAWE[i]);o.push(p);h.push(p);l.push(p);c.push(p);}
-  }
-  return {e:e,o:o,h:h,l:l,c:c};
-}
 function tfBuild(tf){
-  if(D.bl)return blkBuild(tf);
   var e=[],o=[],h=[],l=[],c=[],b=-1,k=-1,i,p,bk;
   for(i=0;i<NT;i++){
     bk=Math.floor(RAWE[i]/tf);p=RAWP[i];
@@ -1931,24 +1917,20 @@ function tfBuild(tf){
   return {e:e,o:o,h:h,l:l,c:c};
 }
 /* tf = 0 pour les ticks, sinon la durée de la bougie en secondes */
-function setTF(tf,rk,bl){
-  if(rk===undefined)rk=D.rk||0;
-  if(bl===undefined)bl=D.bl||0;
-  if(tf===0){rk=0;bl=0;}
-  if(tf===(D.mode==='ticks'?0:D.tf)&&rk===(D.rk||0)&&bl===(D.bl||0))return;
+function setTF(tf){
+  if(tf===(D.mode==='ticks'?0:D.tf))return;
   if(RP.pick||RP.on)rpExit();
   if(tf===0){
-    D.mode='ticks';D.rk=0;D.bl=0;D.epochs=RAWE;D.prices=RAWP;D.opens=null;D.highs=null;D.lows=null;
+    D.mode='ticks';D.epochs=RAWE;D.prices=RAWP;D.opens=null;D.highs=null;D.lows=null;
   }else{
-    D.bl=bl;var C=tfBuild(tf);
-    if(rk>0)C=rkBuildV(C,rk);
-    D.mode='candles';D.tf=tf;D.rk=rk;D.epochs=C.e;D.prices=C.c;D.opens=C.o;D.highs=C.h;D.lows=C.l;
+    var C=tfBuild(tf);
+    D.mode='candles';D.tf=tf;D.epochs=C.e;D.prices=C.c;D.opens=C.o;D.highs=C.h;D.lows=C.l;
   }
   NA=D.prices.length;setN(NA);
-  TICKMODE=(D.mode==='candles'&&!D.rk&&NA>1&&NT>1&&NT===RAWP.length);
+  TICKMODE=(D.mode==='candles'&&NA>1&&NT>1&&NT===RAWP.length);
   D.series.forEach(vRecalc);
   if(typeof TC!=='undefined'){TC.t=[];TC.draft=null;TC.hovI=null;}   /* les tracés (Chart Tools) sont accrochés à des points précis */
-  hover=null;goEnd(220);setHead();syncSel();render();
+  hover=null;goEnd(220);setHead();render();
 }
 var tfCss=document.createElement('style');
 tfCss.textContent='#tfsel{background:#1c2030;border:1px solid #2f3650;color:#c8cdd8;border-radius:6px;padding:6px 8px;font-size:11px;font-weight:600;cursor:pointer;outline:none}#tfsel:focus{border-color:#3d7eff}#tfsel option{background:#141720;color:#c8cdd8}';
@@ -1966,58 +1948,6 @@ tfs.onchange=function(){var v=parseInt(this.value);this.blur();setTF(v);};   /* 
 $('top').insertBefore(tfs,mb);
 if(NT>1&&NT===RAWP.length&&D.series.every(function(s){return !!s.p;})){mb.style.display='none';}   /* l'ancien bouton Ticks/Bougies est remplacé par le menu */
 else{tfs.style.display='none';}
-/* ═════ RENKO hors ligne : briques construites sur les clôtures du time-frame ═════ */
-function rkBuildV(C,size){
-  var e=[],o=[],h=[],l=[],c=[],lo=0,hi=0,on=false,i,g,eps=size*1e-6,
-      r6=function(v){return Math.round(v*1e6)/1e6;};
-  for(i=0;i<C.c.length;i++){
-    var p=C.c[i];
-    if(!on){lo=hi=r6(Math.round(p/size)*size);on=true;}
-    for(g=0;g<500;g++){
-      var op,cl;
-      if(p>=hi+size-eps){op=hi;cl=r6(hi+size);lo=op;hi=cl;}
-      else if(p<=lo-size+eps){op=lo;cl=r6(lo-size);hi=op;lo=cl;}
-      else break;
-      e.push(C.e[i]);o.push(op);c.push(cl);h.push(Math.max(op,cl));l.push(Math.min(op,cl));
-    }
-  }
-  return {e:e,o:o,h:h,l:l,c:c};
-}
-var rks=document.createElement('select');rks.id='rksel';
-(function(){
-  var h='<option value="0">Normal</option>';
-  [0.1,0.2,0.3,0.4,0.5,1,2,3,5].forEach(function(s){h+='<option value="'+s+'">Renko '+s+'</option>';});
-  rks.innerHTML=h;
-})();
-var rkCss=document.createElement('style');
-rkCss.textContent='#rksel{background:#1c2030;border:1px solid #2f3650;color:#c8cdd8;border-radius:6px;padding:6px 8px;font-size:11px;font-weight:600;cursor:pointer;outline:none}#rksel:focus{border-color:#3d7eff}#rksel option{background:#141720;color:#c8cdd8}';
-document.head.appendChild(rkCss);
-rks.value=String(D.rk||0);
-rks.onchange=function(){var v=parseFloat(this.value);this.blur();if(D.mode==='ticks'&&v===0)return;setTF(D.tf,v);};
-$('top').insertBefore(rks,mb);
-if(!(NT>1&&NT===RAWP.length&&D.series.every(function(s){return !!s.p;})))rks.style.display='none';
-var bls=document.createElement('select');bls.id='blsel';
-bls.innerHTML='<option value="0">Temps</option><option value="1">Blocs de ticks</option>';
-var blCss=document.createElement('style');
-blCss.textContent='#blsel{background:#1c2030;border:1px solid #2f3650;color:#c8cdd8;border-radius:6px;padding:6px 8px;font-size:11px;font-weight:600;cursor:pointer;outline:none}#blsel:focus{border-color:#3d7eff}#blsel option{background:#141720;color:#c8cdd8}';
-document.head.appendChild(blCss);
-function blRelabel(){
-  for(var q=0;q<tfs.options.length;q++){var o=tfs.options[q];if(!o.disabled&&+o.value>0)o.textContent=tfName(+o.value);}
-}
-bls.onchange=function(){
-  var v=parseInt(this.value);this.blur();
-  if(D.mode==='ticks'){D.bl=v;blRelabel();return;}
-  setTF(D.tf,D.rk||0,v);blRelabel();
-};
-$('top').insertBefore(bls,rks);
-if(!(NT>1&&NT===RAWP.length&&D.series.every(function(s){return !!s.p;})))bls.style.display='none';
-bls.value=D.bl?'1':'0';blRelabel();
-function syncSel(){
-  bls.value=D.bl?'1':'0';blRelabel();
-  tfs.value=(D.mode==='ticks')?'0':String(D.tf);
-  rks.value=String(D.rk||0);
-}
-setHead();
 /* ═════ SIMULATEUR DE TRADES HORS LIGNE : signal Fractal -> entrée au tick N, durée en ticks ═════ */
 var SIM={marks:[],show:true,key:'',sp:null,par:{neigh:4,mode:'live',evalTick:1,entry:3,dur:2,dir:'contre',eq:'oui',pay:31,stake:1,wick:0}};
 var smCss=document.createElement('style');
@@ -2095,7 +2025,6 @@ function smRead(){
 /* c\u0153ur de la simulation : un trade par fractal, entr\u00e9e et sortie lues dans les ticks bruts */
 function simRun(P){
   var o={trades:[],base:null,err:null};
-  if(D.rk){o.err='Le simulateur ne fonctionne pas en Renko : repasse en « Normal » dans le menu du haut.';return o;}
   if(D.mode!=='candles'){o.err='Choisis un time-frame en bougies (menu du haut).';return o;}
   if(!(NT>1&&NT===RAWP.length)){o.err='Ticks bruts absents de ce fichier : r\u00e9-exporte depuis UNiTie.';return o;}
   var per=Math.max(1,P.neigh),Cl=D.prices,NN=Cl.length,i,j,k,f;
@@ -2390,59 +2319,7 @@ const TF_LIST = [
     {sep:true},
     {s:4,l:'4sec'},{s:6,l:'6sec'},{s:9,l:'9sec'},{s:12,l:'12sec'},{s:16,l:'16sec'},{s:20,l:'20sec'},{s:31,l:'31sec'},{s:61,l:'1m1s'}
 ];
-const candleCache = {};
-/* ═════ RENKO : briques construites sur les clôtures des bougies du time-frame choisi ═════ */
-let renkoMode = false, brickSize = 0.5;
-let blockMode = false;       // BLOCKS : chaque bougie = N ticks (N = candleTF)
-const RENKO_SIZES = [0.1,0.2,0.3,0.4,0.5,1,2,3,5];
-const RENKO_LIVE  = true;    // true = la brique en cours suit la bougie en formation ; false = bougies fermées seulement
-const RENKO_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="14" width="5" height="5" rx="1"/><rect x="9.5" y="9" width="5" height="5" rx="1"/><rect x="16" y="4" width="5" height="5" rx="1"/></svg>';
-function rkR(v){ return Math.round(v*1e6)/1e6; }
-function rkRun(st,c,ep,size,A){
-    if(!st.on){ st.lo=st.hi=rkR(Math.round(c/size)*size); st.on=true; }
-    const eps=size*1e-6;
-    for(let g=0; g<500; g++){
-        let o,cl;
-        if(c>=st.hi+size-eps){ o=st.hi; cl=rkR(st.hi+size); st.lo=o; st.hi=cl; }
-        else if(c<=st.lo-size+eps){ o=st.lo; cl=rkR(st.lo-size); st.hi=o; st.lo=cl; }
-        else break;
-        A.epochs.push(ep); A.times.push(formatTime(ep));
-        A.opens.push(o); A.prices.push(cl);
-        A.highs.push(Math.max(o,cl)); A.lows.push(Math.min(o,cl));
-    }
-}
-function getRenkoView(sym, tf, size){
-    const C=getCandleView(sym,tf), key=sym+'|rk|'+tf+'|'+size;
-    let R=candleCache[key];
-    if(!R || R.src!==C){
-        R=candleCache[key]={src:C,lastEp:0,st:{on:false,lo:0,hi:0},epochs:[],times:[],opens:[],highs:[],lows:[],prices:[],out:null,outKey:''};
-    }
-    const n=C.prices.length;
-    if(!n) return R;
-    const closedN=n-1;                       // la dernière bougie est encore en formation
-    let i=0;
-    if(R.lastEp){
-        let lo=0, hi=closedN;
-        while(lo<hi){ const m=(lo+hi)>>1; if(C.epochs[m]<=R.lastEp) lo=m+1; else hi=m; }
-        i=lo;
-    }
-    for(; i<closedN; i++){ rkRun(R.st,C.prices[i],C.epochs[i],size,R); R.lastEp=C.epochs[i]; }
-    if(R.epochs.length>4000){
-        const d=R.epochs.length-3000;
-        ['epochs','times','opens','highs','lows','prices'].forEach(f=>R[f].splice(0,d));
-    }
-    if(!RENKO_LIVE) return R;
-    const c=C.prices[n-1], ep=C.epochs[n-1], k=R.epochs.length+'|'+ep+'|'+c;
-    if(R.out && R.outKey===k) return R.out;
-    const st2={on:R.st.on,lo:R.st.lo,hi:R.st.hi};
-    const P={epochs:[],times:[],opens:[],highs:[],lows:[],prices:[]};
-    rkRun(st2,c,ep,size,P);
-    if(!P.epochs.length){ R.out=null; return R; }
-    const out={};
-    ['epochs','times','opens','highs','lows','prices'].forEach(f=>{ out[f]=R[f].concat(P[f]); });
-    R.out=out; R.outKey=k;
-    return out;
-}
+const candleCache = {};           // "symbole|tf" -> bougies déjà construites
 
 /* ════════════════════════════════════════════
    ESPACE DE TRAVAIL : onglets + indicateurs de chaque onglet
@@ -2460,7 +2337,7 @@ const WORKSPACE_KEY = 'unitie_workspace_v1';
 function saveWorkspace(){
     try{
         localStorage.setItem(WORKSPACE_KEY, JSON.stringify({
-            tabs: tabs.map(t=>({id:t.id, key:t.key, mode:t.mode, tf:t.tf, rk:!!t.rk, bl:!!t.bl, bk:t.bk, inds:t.inds.map(i=>({type:i.type, p:i.p, hidden:!!i.hidden}))})),
+            tabs: tabs.map(t=>({id:t.id, key:t.key, mode:t.mode, tf:t.tf, inds:t.inds.map(i=>({type:i.type, p:i.p, hidden:!!i.hidden}))})),
             active: activeTabId
         }));
     }catch(e){}
@@ -2475,7 +2352,7 @@ function loadWorkspace(){
                 if(!marketByKey(t.key)) return;
                 const n=parseInt(String(t.id||'').replace(/\D/g,''))||0; if(n>=nextTabNum) nextTabNum=n+1;
                 tabs.push({id:t.id||newTabId(), key:t.key, trendlines:[],
-                    mode:(t.mode==='candles'?'candles':'ticks'), tf:(TF_LIST.some(f=>f.s===t.tf)?t.tf:5), rk:(!!t.rk && t.mode==='candles'), bl:(!!t.bl && t.mode==='candles' && !t.rk), bk:(RENKO_SIZES.includes(t.bk)?t.bk:0.5),
+                    mode:(t.mode==='candles'?'candles':'ticks'), tf:(TF_LIST.some(f=>f.s===t.tf)?t.tf:5),
                     inds:(t.inds||[]).slice(0,MAX_INDS).filter(i=>IND_TYPES[i.type]).map(i=>{ const n=newInd(i.type,i.p); n.hidden=!!i.hidden; return n; })});
             });
             if(tabs.length) activeTabId = tabs.find(t=>t.id===w.active) ? w.active : tabs[0].id;
@@ -3377,39 +3254,9 @@ function getCandleView(sym, tf){
     }
     return c;
 }
-/* ═════ BLOCKS : agrégation par blocs de N ticks (N = time-frame choisi) ═════ */
-const BLOCK_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="2" y="13" width="6" height="8" rx="1"/><rect x="9" y="4" width="6" height="17" rx="1"/><rect x="16" y="9" width="6" height="12" rx="1"/></svg>';
-function getBlockView(sym, n){
-    const key = sym+'|bl|'+n;
-    let c = candleCache[key];
-    if(!c) c = candleCache[key] = {times:[],epochs:[],opens:[],highs:[],lows:[],prices:[],cnt:[],lastEpoch:0};
-    const md = marketData[sym];
-    if(!md || !md.epochs.length) return c;
-    let i = c.lastEpoch ? idxForEpochIn(md, c.lastEpoch)+1 : 0;
-    for(; i<md.epochs.length; i++){
-        const ep = md.epochs[i], p = md.prices[i];
-        if(ep <= c.lastEpoch) continue;
-        const k = c.prices.length-1;
-        if(k>=0 && c.cnt[k] < n){                  // le bloc en cours n'est pas encore plein
-            if(p > c.highs[k]) c.highs[k] = p;
-            if(p < c.lows[k])  c.lows[k]  = p;
-            c.prices[k] = p; c.cnt[k]++;
-        } else {                                   // nouveau bloc
-            c.epochs.push(ep); c.times.push(formatTime(ep));
-            c.opens.push(p); c.highs.push(p); c.lows.push(p); c.prices.push(p); c.cnt.push(1);
-            if(c.epochs.length > MAX_CANDLES){
-                c.epochs.shift(); c.times.shift(); c.opens.shift(); c.highs.shift(); c.lows.shift(); c.prices.shift(); c.cnt.shift();
-            }
-        }
-        c.lastEpoch = ep;
-    }
-    return c;
-}
 /* Série affichée : les ticks, ou les bougies (prices = clôtures) */
 function VD(){
-        if(chartMode!=='candles') return ticksData;
-    if(blockMode) return getBlockView(currentSymbol, candleTF);
-    return renkoMode ? getRenkoView(currentSymbol, candleTF, brickSize) : getCandleView(currentSymbol, candleTF);
+    return chartMode==='candles' ? getCandleView(currentSymbol, candleTF) : ticksData;
 }
 
 /* Timer : secondes restantes avant la prochaine bougie (heure serveur Deriv) */
@@ -3419,7 +3266,6 @@ function candleRemaining(){
     return Math.max(0, Math.min(candleTF, rem));
 }
 function fmtCandleTimer(){
-    if(blockMode){ const B=getBlockView(currentSymbol, candleTF), k=B.cnt.length-1; return k>=0 ? B.cnt[k]+'/'+candleTF : ''; }
     const r = candleRemaining();
     return String(Math.floor(r/60)).padStart(2,'0')+':'+String(r%60).padStart(2,'0');
 }
@@ -3433,7 +3279,7 @@ const candlePlugin = {
         if(!n || !xs || !ys || !ca) return;
         const ctx=c.ctx;
         const step=(ca.right-ca.left)/Math.max(1e-6,(xs.max-xs.min));
-        const bw=Math.max(1, Math.min(40, step*(renkoMode?0.94:0.72)));
+        const bw=Math.max(1, Math.min(40, step*0.72));
         const i0=Math.max(0, Math.floor(xs.min)-1), i1=Math.min(n-1, Math.ceil(xs.max)+1);
         const UP='#00c896', DN='#e5174d';
         ctx.save();
@@ -3462,7 +3308,7 @@ const candlePlugin = {
         if(x<ca.left || x>ca.right || y<ca.top || y>ca.bottom) return;
         const ctx=c.ctx;
         const step=Math.abs(xs.getPixelForValue(1)-xs.getPixelForValue(0));
-        const bw=Math.max(1, Math.min(40, step*(renkoMode?0.94:0.72)));
+        const bw=Math.max(1, Math.min(40, step*0.72));
         ctx.save();
         ctx.fillStyle='#ffffff'; ctx.strokeStyle='#0d0f17'; ctx.lineWidth=1.5;
         ctx.beginPath(); ctx.arc(x,y,4.5,0,Math.PI*2); ctx.fill(); ctx.stroke();
@@ -3482,28 +3328,21 @@ const CC_FALLBACK = {
     candles:'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="10" width="4" height="10" rx="1"/><rect x="10" y="5" width="4" height="15" rx="1"/><rect x="17" y="8" width="4" height="12" rx="1"/></svg>'
 };
 function ccIcon(kind){
-        if(kind==='blocks') return BLOCK_SVG;
-        if(kind==='renko') return RENKO_SVG;
     const src = LOGOS[kind==='ticks' ? 'ticksSign' : 'candlesSign'];
     return src ? '<img src="'+src+'" alt="">' : CC_FALLBACK[kind];
 }
 function tfLabel(s){ const f=TF_LIST.find(x=>x.s===s); return f ? f.l : s+'sec'; }
 function renderChartCtrl(){
-    const kind = chartMode==='ticks' ? 'ticks' : (blockMode ? 'blocks' : (renkoMode ? 'renko' : 'candles'));
-    _g('cc-type-ico').innerHTML = ccIcon(kind);
-    _g('cc-type-txt').textContent = kind.toUpperCase();
-    _g('cc-type-menu').innerHTML = ['ticks','candles','renko','blocks'].map(k=>
-        '<div class="cc-item'+(k===kind?' sel':'')+'" data-k="'+k+'"><span class="cc-ico">'+ccIcon(k)+'</span><span>'+k.toUpperCase()+'</span></div>').join('');
+    _g('cc-type-ico').innerHTML = ccIcon(chartMode);
+    _g('cc-type-txt').textContent = chartMode==='candles' ? 'CANDLES' : 'TICKS';
+    _g('cc-type-menu').innerHTML = ['ticks','candles'].map(k=>
+        '<div class="cc-item'+(k===chartMode?' sel':'')+'" data-k="'+k+'"><span class="cc-ico">'+ccIcon(k)+'</span><span>'+(k==='ticks'?'TICKS':'CANDLES')+'</span></div>').join('');
     _g('cc-tf-menu').innerHTML = TF_LIST.map(f=> f.sep ? '<div class="cc-sep"></div>' :
-        '<div class="cc-item'+(f.s===candleTF?' sel':'')+'" data-s="'+f.s+'">'+(blockMode ? f.s+' ticks' : f.l)+'</div>').join('');
-    _g('cc-tf-txt').textContent = blockMode ? candleTF+' ticks' : tfLabel(candleTF);
-    _g('cc-bk-menu').innerHTML = RENKO_SIZES.map(s=>
-        '<div class="cc-item'+(s===brickSize?' sel':'')+'" data-b="'+s+'">'+s+'</div>').join('');
-    _g('cc-bk-txt').textContent = brickSize;
+        '<div class="cc-item'+(f.s===candleTF?' sel':'')+'" data-s="'+f.s+'">'+f.l+'</div>').join('');
+    _g('cc-tf-txt').textContent = tfLabel(candleTF);
     _g('cc-tf-wrap').style.display = chartMode==='candles' ? '' : 'none';
-    _g('cc-bk-wrap').style.display = (chartMode==='candles' && renkoMode) ? '' : 'none';
 }
-function closeChartMenus(){ ['type','tf','bk'].forEach(w=>{ const m=_g('cc-'+w+'-menu'); if(m) m.classList.remove('open'); }); }
+function closeChartMenus(){ ['type','tf'].forEach(w=>{ const m=_g('cc-'+w+'-menu'); if(m) m.classList.remove('open'); }); }
 function toggleChartMenu(which, e){
     if(e) e.stopPropagation();
     const m=_g('cc-'+which+'-menu'), open=!m.classList.contains('open');
@@ -3524,17 +3363,8 @@ function switchChartView(){
     scrollToEnd(true);
 }
 function setChartMode(mode){
-    const rk = mode==='renko', bl = mode==='blocks', m = (rk||bl) ? 'candles' : mode;
-    if(m===chartMode && rk===renkoMode && bl===blockMode) return;
-    chartMode=m; renkoMode=rk; blockMode=bl;
-    const t=activeTab(); t.mode=m; t.rk=rk; t.bl=bl;
-    persistChartPrefs(); renderChartCtrl(); switchChartView();
-}
-function setBrickSize(s){
-    if(!(s>0) || s===brickSize) return;
-    brickSize=s; activeTab().bk=s;
-    persistChartPrefs(); renderChartCtrl();
-    if(renkoMode) switchChartView();
+    if(mode===chartMode) return;
+    chartMode=mode; activeTab().mode=mode; persistChartPrefs(); renderChartCtrl(); switchChartView();
 }
 function setCandleTF(s){
     if(s===candleTF) return;
@@ -3556,11 +3386,6 @@ function initChartCtrl(){
     _g('cc-tf-menu').addEventListener('click',e=>{
         e.stopPropagation();
         const it=e.target.closest('.cc-item'); if(it) setCandleTF(parseInt(it.dataset.s));
-        closeChartMenus();
-    });
-        _g('cc-bk-menu').addEventListener('click',e=>{
-        e.stopPropagation();
-        const it=e.target.closest('.cc-item'); if(it) setBrickSize(parseFloat(it.dataset.b));
         closeChartMenus();
     });
     document.addEventListener('click', closeChartMenus);
@@ -3855,24 +3680,61 @@ function _gapSpan(v,dec){
     const cls = v>0.00001 ? 'up' : (v<-0.00001 ? 'dn' : '');
     return '<span class="gv '+cls+'">'+(v>=0?'+':'−')+Math.abs(v).toFixed(dec)+'</span>';
 }
-const ECART_SEUIL = 0.5;   // seuil des bougies : -0.5 / +0.5
+/* Écart-type des bougies (ou des ticks) eux-mêmes */
+const STD_N = 20;   // nombre de bougies / ticks pris pour le calcul
+function candleStdHTML(){
+    const V=VD(), n=V.prices.length;
+    if(n<STD_N) return '';
+    const candle = chartMode==='candles';
+    const sd=a=>{
+        let m=0; a.forEach(v=>{ m+=v; }); m/=a.length;
+        let s=0; a.forEach(v=>{ s+=(v-m)*(v-m); });
+        return {m:m, s:Math.sqrt(s/a.length)};
+    };
+    const cl=V.prices.slice(n-STD_N), r=sd(cl);
+    const z = r.s>0 ? (cl[cl.length-1]-r.m)/r.s : 0;
+    const zc = z>0.00001 ? 'up' : (z<-0.00001 ? 'dn' : '');
+    let h='<div class="gap-chip" title="Écart-type des clôtures sur les '+STD_N+' derniers '+(candle?'bougies':'ticks')+' ; Z = position de la dernière valeur"><i style="background:#3d7eff"></i><span>σ '+STD_N+'</span><span class="gv">'+r.s.toFixed(2)+'</span><span>Z</span><span class="gv '+zc+'">'+(z>=0?'+':'−')+Math.abs(z).toFixed(2)+'</span></div>';
+    if(candle){
+        const rg=[];
+        for(let i=n-STD_N;i<n;i++) rg.push(V.highs[i]-V.lows[i]);
+        const q=sd(rg);
+        h+='<div class="gap-chip" title="Amplitude H−L des '+STD_N+' dernières bougies : moyenne ± écart-type"><i style="background:#ffaa40"></i><span>σ amp</span><span class="gv">'+q.m.toFixed(2)+'</span><span>±</span><span class="gv">'+q.s.toFixed(2)+'</span></div>';
+    }
+    return h;
+}
 function updateIndGaps(){
     const el=document.getElementById('ind-gaps');
     if(!el) return;
-    const C=getCandleView(currentSymbol, candleTF), n=C.prices.length;   // bougies, même si le graphique est en ticks
+    const V=VD(), n=V.prices.length;
+    const inds=[];
     let html='';
-    if(n){
-        const chip=(titre,i)=>{
-            const v=Math.round((C.prices[i]-C.opens[i])*100)/100;        // clôture − ouverture
-            const haut=v>=ECART_SEUIL, bas=v<=-ECART_SEUIL;
-            const col=haut?'#18d14a':bas?'#ff4d6a':'#5a6480';
-            const fond=haut?'background:rgba(24,209,74,.22);':bas?'background:rgba(255,77,106,.22);':'';
-            return '<div class="gap-chip" style="border-color:'+col+';'+fond+'" title="Clôture − ouverture de la bougie (seuils ±'+ECART_SEUIL+')">'
-                 + '<i style="background:'+col+'"></i><span>'+titre+'</span>'+_gapSpan(v,1)+'</div>';
-        };
-        html=chip('Bougie '+tfLabel(candleTF), n-1);      // bougie en cours
-        if(n>1) html+=chip('Précédente', n-2);            // dernière bougie fermée
+    if(chart && n && inds.length){
+        const price=V.prices[n-1], ds=chart.data.datasets;
+        const dat=k=>((ds[k]||{}).data)||[];
+        inds.forEach(inst=>{
+            const d=inst.ds;
+            let col=indColor(inst.type, inst.v||0); if(Array.isArray(col)) col=col[0];
+            let vals='';
+            if(inst.type==='fractal'){
+                const hi=_lastNonNull(dat(d[0])), lo=_lastNonNull(dat(d[1]));
+                vals='<span>▲</span>'+_gapSpan(hi==null?null:price-hi,1)+'<span>▼</span>'+_gapSpan(lo==null?null:price-lo,1);
+            } else if(inst.type==='ao'){
+                const a=dat(d[0]);
+                vals=_gapSpan(a.length?a[a.length-1]:null,2);
+            } else if(inst.type==='st' || inst.type==='cel'){
+                const a=dat(d[0]), b=dat(d[1]), k=Math.max(a.length,b.length)-1;
+                let lv=a[k]; if(lv==null) lv=b[k];
+                vals=_gapSpan(lv==null?null:price-lv,1);
+            } else {
+                const a=dat(d[0]), lv=a.length?a[a.length-1]:null;
+                vals=_gapSpan(lv==null?null:price-lv,1);
+            }
+            html+='<div class="gap-chip" title="'+IND_TYPES[inst.type].name+' — écart prix − indicateur (points)">'
+                + '<i style="background:'+col+'"></i><span>'+_gapLabel(inst)+'</span>'+vals+'</div>';
+        });
     }
+    html = candleStdHTML() + html;
     if(html!==_gapHtml){ _gapHtml=html; el.innerHTML=html; }
 }
 
@@ -3888,7 +3750,7 @@ const SMOOTH = { on:true, xTau:110, yTau:650, tipMs:240, pingMs:600 };
 const _anim = { raf:0, last:0, gap:14, busy:false, ox:0, ot0:0, key:'', primed:false, lastIdx:-1, lastEp:null, tipT0:0, y:null };
 let _tip = null, _scrollOn = false;
 
-function _smoothKey(){ return currentSymbol+'|'+chartMode+'|'+candleTF+(renkoMode?'|rk'+brickSize:'')+(blockMode?'|bl':''); }
+function _smoothKey(){ return currentSymbol+'|'+chartMode+'|'+candleTF; }
 function _curOff(now){
     if(!_anim.ox) return 0;
     const o=_anim.ox*Math.exp(-(now-_anim.ot0)/SMOOTH.xTau);
@@ -5020,7 +4882,7 @@ function exportTicksHTML(){
     const data = {
         symbol: currentSymbol, name: mk ? mk.name : currentSymbol, exportedAt: Date.now(),
         epochs, prices: map(P,4), series,
-        mode: candle ? 'candles' : 'ticks', tf: candleTF, rk: renkoMode ? brickSize : 0, bl: blockMode ? 1 : 0,
+        mode: candle ? 'candles' : 'ticks', tf: candleTF,
         opens: candle ? map(V.opens,4) : null, highs: candle ? map(V.highs,4) : null, lows: candle ? map(V.lows,4) : null,
         rawE: ticksData.epochs.slice(),
         rawP: ticksData.prices.map(v=>+(+v).toFixed(4)),
@@ -5034,7 +4896,7 @@ function exportTicksHTML(){
     const url = URL.createObjectURL(blob);
     const pad = x => String(x).padStart(2,'0');
     const now = new Date();
-    const fname = 'unitie_'+(candle?(blockMode?'blocks'+candleTF+'t':(renkoMode?'renko'+brickSize+'_'+candleTF+'s':'candles'+candleTF+'s')):'ticks')+'_'+currentSymbol+'_'+now.getFullYear()+pad(now.getMonth()+1)+pad(now.getDate())+'_'+pad(now.getHours())+pad(now.getMinutes())+pad(now.getSeconds())+'.html';
+    const fname = 'unitie_'+(candle?'candles'+candleTF+'s':'ticks')+'_'+currentSymbol+'_'+now.getFullYear()+pad(now.getMonth()+1)+pad(now.getDate())+'_'+pad(now.getHours())+pad(now.getMinutes())+pad(now.getSeconds())+'.html';
     const a = document.createElement('a');
     a.href = url; a.download = fname;
     document.body.appendChild(a); a.click(); a.remove();
@@ -5217,9 +5079,10 @@ function activateTab(id){
     const prev=activeTab(); if(prev && prev!==t){ prev.trendlines=trendlines; prev.hLines=hLines; }
         activeTabId=id; viewPending=true;
     viewWin=null;
-    if(prev && prev!==t){ prev.mode=chartMode; prev.tf=candleTF; prev.rk=renkoMode; prev.bl=blockMode; prev.bk=brickSize; }
+    if(prev && prev!==t){ prev.mode=chartMode; prev.tf=candleTF; }
     t.mode=t.mode||'ticks'; t.tf=t.tf||5;
-    chartMode=t.mode; candleTF=t.tf; renkoMode=(!!t.rk && chartMode==='candles'); blockMode=(!!t.bl && chartMode==='candles' && !renkoMode); brickSize=t.bk||0.5; renderChartCtrl();
+    chartMode=t.mode; candleTF=t.tf; renderChartCtrl();
+    currentSymbol=marketByKey(t.key).symbol;
     ticksData=getMD(currentSymbol);
     trendlines=t.trendlines||(t.trendlines=[]); trendlineDraft=null; draggingHandle=null;
     hLines=t.hLines||(t.hLines=[]); hlHover=null; hlDrag=null;
@@ -5247,7 +5110,7 @@ function activateTab(id){
 function addTab(key){
     if(tabs.length>=MAX_TABS){ menuNote('mkt-count','Limite de '+MAX_TABS+' onglets atteinte',true); return false; }
     const src=activeTab();
-    const t={id:newTabId(), key, trendlines:[], mode:(src?src.mode:chartMode)||'ticks', tf:(src?src.tf:candleTF)||5, rk:(src?!!src.rk:renkoMode), bl:(src?!!src.bl:blockMode), bk:(src?src.bk:brickSize)||0.5, inds:(src?src.inds:[]).map(i=>{ const n=newInd(i.type,i.p); n.hidden=!!i.hidden; return n; })};
+    const t={id:newTabId(), key, trendlines:[], mode:(src?src.mode:chartMode)||'ticks', tf:(src?src.tf:candleTF)||5, inds:(src?src.inds:[]).map(i=>{ const n=newInd(i.type,i.p); n.hidden=!!i.hidden; return n; })};
     tabs.push(t);
     const sym=marketByKey(key).symbol, md=getMD(sym);
     if(!md.prices.length) requestHistory(sym);
