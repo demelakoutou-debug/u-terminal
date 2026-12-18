@@ -1562,8 +1562,8 @@ function paramsTxt(){
   return t.length?t.join(' \u00b7 '):D.paramsText;
 }
 function setHead(){
-  $('sym').textContent=D.name+(D.mode==='candles'?' \u00b7 '+D.tf+'s':(DC.mode==='candles'?' \u00b7 ticks':''));
-  $('meta').textContent=NA+(D.mode==='candles'?(D.rk?' briques Renko '+D.rk+' ('+D.tf+'s)':' bougies '+D.tf+'s'):' ticks')+(NA?(' \u00b7 '+fD(D.epochs[0])+' '+fT(D.epochs[0])+' \u2192 '+fD(D.epochs[NA-1])+' '+fT(D.epochs[NA-1])):'')+' \u00b7 '+paramsTxt()+" \u00b7 heure locale de l'appareil";
+  $('sym').textContent=D.name+(D.mode==='candles'?' \u00b7 '+D.tf+(D.bl?' ticks':'s'):(DC.mode==='candles'?' \u00b7 ticks':''));
+  $('meta').textContent=NA+(D.mode==='candles'?(D.rk?' briques Renko '+D.rk+' ('+D.tf+'s)':(D.bl?' blocs de '+D.tf+' ticks':' bougies '+D.tf+'s')):' ticks')+(NA?(' \u00b7 '+fD(D.epochs[0])+' '+fT(D.epochs[0])+' \u2192 '+fD(D.epochs[NA-1])+' '+fT(D.epochs[NA-1])):'')+' \u00b7 '+paramsTxt()+" \u00b7 heure locale de l'appareil";
 }
 function buildTg(){
   var tg=$('tg');tg.innerHTML='';
@@ -1909,9 +1909,19 @@ function rpInd(k){
 }
 /* ═════ TIME-FRAMES HORS LIGNE : on change de time-frame à partir des ticks exportés ═════ */
 var TFL1=[3,5,8,10,15,25,30,60],TFL2=[4,6,9,12,16,20,31,61];
-function tfName(s){return s===60?'1m':(s===61?'1m1s':s+'sec');}
+function tfName(s){if(D.bl)return s+' ticks';return s===60?'1m':(s===61?'1m1s':s+'sec');}
 /* reconstruit les bougies d'un time-frame (même règle que l'app : tranches alignées sur l'heure serveur) */
+function blkBuild(n){
+  var e=[],o=[],h=[],l=[],c=[],k=-1,cnt=0,i,p;
+  for(i=0;i<NT;i++){
+    p=RAWP[i];
+    if(k>=0&&cnt<n){if(p>h[k])h[k]=p;if(p<l[k])l[k]=p;c[k]=p;cnt++;}
+    else{k++;cnt=1;e.push(RAWE[i]);o.push(p);h.push(p);l.push(p);c.push(p);}
+  }
+  return {e:e,o:o,h:h,l:l,c:c};
+}
 function tfBuild(tf){
+  if(D.bl)return blkBuild(tf);
   var e=[],o=[],h=[],l=[],c=[],b=-1,k=-1,i,p,bk;
   for(i=0;i<NT;i++){
     bk=Math.floor(RAWE[i]/tf);p=RAWP[i];
@@ -1921,15 +1931,16 @@ function tfBuild(tf){
   return {e:e,o:o,h:h,l:l,c:c};
 }
 /* tf = 0 pour les ticks, sinon la durée de la bougie en secondes */
-function setTF(tf,rk){
+function setTF(tf,rk,bl){
   if(rk===undefined)rk=D.rk||0;
-  if(tf===0)rk=0;
-  if(tf===(D.mode==='ticks'?0:D.tf)&&rk===(D.rk||0))return;
+  if(bl===undefined)bl=D.bl||0;
+  if(tf===0){rk=0;bl=0;}
+  if(tf===(D.mode==='ticks'?0:D.tf)&&rk===(D.rk||0)&&bl===(D.bl||0))return;
   if(RP.pick||RP.on)rpExit();
   if(tf===0){
-    D.mode='ticks';D.rk=0;D.epochs=RAWE;D.prices=RAWP;D.opens=null;D.highs=null;D.lows=null;
+    D.mode='ticks';D.rk=0;D.bl=0;D.epochs=RAWE;D.prices=RAWP;D.opens=null;D.highs=null;D.lows=null;
   }else{
-    var C=tfBuild(tf);
+    D.bl=bl;var C=tfBuild(tf);
     if(rk>0)C=rkBuildV(C,rk);
     D.mode='candles';D.tf=tf;D.rk=rk;D.epochs=C.e;D.prices=C.c;D.opens=C.o;D.highs=C.h;D.lows=C.l;
   }
@@ -1985,7 +1996,24 @@ rks.value=String(D.rk||0);
 rks.onchange=function(){var v=parseFloat(this.value);this.blur();if(D.mode==='ticks'&&v===0)return;setTF(D.tf,v);};
 $('top').insertBefore(rks,mb);
 if(!(NT>1&&NT===RAWP.length&&D.series.every(function(s){return !!s.p;})))rks.style.display='none';
+var bls=document.createElement('select');bls.id='blsel';
+bls.innerHTML='<option value="0">Temps</option><option value="1">Blocs de ticks</option>';
+var blCss=document.createElement('style');
+blCss.textContent='#blsel{background:#1c2030;border:1px solid #2f3650;color:#c8cdd8;border-radius:6px;padding:6px 8px;font-size:11px;font-weight:600;cursor:pointer;outline:none}#blsel:focus{border-color:#3d7eff}#blsel option{background:#141720;color:#c8cdd8}';
+document.head.appendChild(blCss);
+function blRelabel(){
+  for(var q=0;q<tfs.options.length;q++){var o=tfs.options[q];if(!o.disabled&&+o.value>0)o.textContent=tfName(+o.value);}
+}
+bls.onchange=function(){
+  var v=parseInt(this.value);this.blur();
+  if(D.mode==='ticks'){D.bl=v;blRelabel();return;}
+  setTF(D.tf,D.rk||0,v);blRelabel();
+};
+$('top').insertBefore(bls,rks);
+if(!(NT>1&&NT===RAWP.length&&D.series.every(function(s){return !!s.p;})))bls.style.display='none';
+bls.value=D.bl?'1':'0';blRelabel();
 function syncSel(){
+  bls.value=D.bl?'1':'0';blRelabel();
   tfs.value=(D.mode==='ticks')?'0':String(D.tf);
   rks.value=String(D.rk||0);
 }
@@ -2365,6 +2393,7 @@ const TF_LIST = [
 const candleCache = {};
 /* ═════ RENKO : briques construites sur les clôtures des bougies du time-frame choisi ═════ */
 let renkoMode = false, brickSize = 0.5;
+let blockMode = false;       // BLOCKS : chaque bougie = N ticks (N = candleTF)
 const RENKO_SIZES = [0.1,0.2,0.3,0.4,0.5,1,2,3,5];
 const RENKO_LIVE  = true;    // true = la brique en cours suit la bougie en formation ; false = bougies fermées seulement
 const RENKO_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="14" width="5" height="5" rx="1"/><rect x="9.5" y="9" width="5" height="5" rx="1"/><rect x="16" y="4" width="5" height="5" rx="1"/></svg>';
@@ -2431,7 +2460,7 @@ const WORKSPACE_KEY = 'unitie_workspace_v1';
 function saveWorkspace(){
     try{
         localStorage.setItem(WORKSPACE_KEY, JSON.stringify({
-            tabs: tabs.map(t=>({id:t.id, key:t.key, mode:t.mode, tf:t.tf, rk:!!t.rk, bk:t.bk, inds:t.inds.map(i=>({type:i.type, p:i.p, hidden:!!i.hidden}))})),
+            tabs: tabs.map(t=>({id:t.id, key:t.key, mode:t.mode, tf:t.tf, rk:!!t.rk, bl:!!t.bl, bk:t.bk, inds:t.inds.map(i=>({type:i.type, p:i.p, hidden:!!i.hidden}))})),
             active: activeTabId
         }));
     }catch(e){}
@@ -2446,7 +2475,7 @@ function loadWorkspace(){
                 if(!marketByKey(t.key)) return;
                 const n=parseInt(String(t.id||'').replace(/\D/g,''))||0; if(n>=nextTabNum) nextTabNum=n+1;
                 tabs.push({id:t.id||newTabId(), key:t.key, trendlines:[],
-                    mode:(t.mode==='candles'?'candles':'ticks'), tf:(TF_LIST.some(f=>f.s===t.tf)?t.tf:5), rk:(!!t.rk && t.mode==='candles'), bk:(RENKO_SIZES.includes(t.bk)?t.bk:0.5),
+                    mode:(t.mode==='candles'?'candles':'ticks'), tf:(TF_LIST.some(f=>f.s===t.tf)?t.tf:5), rk:(!!t.rk && t.mode==='candles'), bl:(!!t.bl && t.mode==='candles' && !t.rk), bk:(RENKO_SIZES.includes(t.bk)?t.bk:0.5),
                     inds:(t.inds||[]).slice(0,MAX_INDS).filter(i=>IND_TYPES[i.type]).map(i=>{ const n=newInd(i.type,i.p); n.hidden=!!i.hidden; return n; })});
             });
             if(tabs.length) activeTabId = tabs.find(t=>t.id===w.active) ? w.active : tabs[0].id;
@@ -2660,7 +2689,7 @@ function fetchActiveStepSymbolsAndInit(){
         finish();
     },6000);
     probe.onopen=()=>{
-        probe.send(JSON.stringify({active_symbols:'brief', product_type:'basic', landing_company:'svg'}));
+        probe.send(JSON.stringify({active_symbols:'brief'}));
     };
     probe.onmessage=evt=>{
         const d=JSON.parse(evt.data);
@@ -3348,9 +3377,38 @@ function getCandleView(sym, tf){
     }
     return c;
 }
+/* ═════ BLOCKS : agrégation par blocs de N ticks (N = time-frame choisi) ═════ */
+const BLOCK_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="2" y="13" width="6" height="8" rx="1"/><rect x="9" y="4" width="6" height="17" rx="1"/><rect x="16" y="9" width="6" height="12" rx="1"/></svg>';
+function getBlockView(sym, n){
+    const key = sym+'|bl|'+n;
+    let c = candleCache[key];
+    if(!c) c = candleCache[key] = {times:[],epochs:[],opens:[],highs:[],lows:[],prices:[],cnt:[],lastEpoch:0};
+    const md = marketData[sym];
+    if(!md || !md.epochs.length) return c;
+    let i = c.lastEpoch ? idxForEpochIn(md, c.lastEpoch)+1 : 0;
+    for(; i<md.epochs.length; i++){
+        const ep = md.epochs[i], p = md.prices[i];
+        if(ep <= c.lastEpoch) continue;
+        const k = c.prices.length-1;
+        if(k>=0 && c.cnt[k] < n){                  // le bloc en cours n'est pas encore plein
+            if(p > c.highs[k]) c.highs[k] = p;
+            if(p < c.lows[k])  c.lows[k]  = p;
+            c.prices[k] = p; c.cnt[k]++;
+        } else {                                   // nouveau bloc
+            c.epochs.push(ep); c.times.push(formatTime(ep));
+            c.opens.push(p); c.highs.push(p); c.lows.push(p); c.prices.push(p); c.cnt.push(1);
+            if(c.epochs.length > MAX_CANDLES){
+                c.epochs.shift(); c.times.shift(); c.opens.shift(); c.highs.shift(); c.lows.shift(); c.prices.shift(); c.cnt.shift();
+            }
+        }
+        c.lastEpoch = ep;
+    }
+    return c;
+}
 /* Série affichée : les ticks, ou les bougies (prices = clôtures) */
 function VD(){
         if(chartMode!=='candles') return ticksData;
+    if(blockMode) return getBlockView(currentSymbol, candleTF);
     return renkoMode ? getRenkoView(currentSymbol, candleTF, brickSize) : getCandleView(currentSymbol, candleTF);
 }
 
@@ -3361,6 +3419,7 @@ function candleRemaining(){
     return Math.max(0, Math.min(candleTF, rem));
 }
 function fmtCandleTimer(){
+    if(blockMode){ const B=getBlockView(currentSymbol, candleTF), k=B.cnt.length-1; return k>=0 ? B.cnt[k]+'/'+candleTF : ''; }
     const r = candleRemaining();
     return String(Math.floor(r/60)).padStart(2,'0')+':'+String(r%60).padStart(2,'0');
 }
@@ -3423,20 +3482,21 @@ const CC_FALLBACK = {
     candles:'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="10" width="4" height="10" rx="1"/><rect x="10" y="5" width="4" height="15" rx="1"/><rect x="17" y="8" width="4" height="12" rx="1"/></svg>'
 };
 function ccIcon(kind){
+        if(kind==='blocks') return BLOCK_SVG;
         if(kind==='renko') return RENKO_SVG;
     const src = LOGOS[kind==='ticks' ? 'ticksSign' : 'candlesSign'];
     return src ? '<img src="'+src+'" alt="">' : CC_FALLBACK[kind];
 }
 function tfLabel(s){ const f=TF_LIST.find(x=>x.s===s); return f ? f.l : s+'sec'; }
 function renderChartCtrl(){
-    const kind = chartMode==='ticks' ? 'ticks' : (renkoMode ? 'renko' : 'candles');
+    const kind = chartMode==='ticks' ? 'ticks' : (blockMode ? 'blocks' : (renkoMode ? 'renko' : 'candles'));
     _g('cc-type-ico').innerHTML = ccIcon(kind);
     _g('cc-type-txt').textContent = kind.toUpperCase();
-    _g('cc-type-menu').innerHTML = ['ticks','candles','renko'].map(k=>
+    _g('cc-type-menu').innerHTML = ['ticks','candles','renko','blocks'].map(k=>
         '<div class="cc-item'+(k===kind?' sel':'')+'" data-k="'+k+'"><span class="cc-ico">'+ccIcon(k)+'</span><span>'+k.toUpperCase()+'</span></div>').join('');
     _g('cc-tf-menu').innerHTML = TF_LIST.map(f=> f.sep ? '<div class="cc-sep"></div>' :
-        '<div class="cc-item'+(f.s===candleTF?' sel':'')+'" data-s="'+f.s+'">'+f.l+'</div>').join('');
-    _g('cc-tf-txt').textContent = tfLabel(candleTF);
+        '<div class="cc-item'+(f.s===candleTF?' sel':'')+'" data-s="'+f.s+'">'+(blockMode ? f.s+' ticks' : f.l)+'</div>').join('');
+    _g('cc-tf-txt').textContent = blockMode ? candleTF+' ticks' : tfLabel(candleTF);
     _g('cc-bk-menu').innerHTML = RENKO_SIZES.map(s=>
         '<div class="cc-item'+(s===brickSize?' sel':'')+'" data-b="'+s+'">'+s+'</div>').join('');
     _g('cc-bk-txt').textContent = brickSize;
@@ -3464,10 +3524,10 @@ function switchChartView(){
     scrollToEnd(true);
 }
 function setChartMode(mode){
-    const rk = mode==='renko', m = rk ? 'candles' : mode;
-    if(m===chartMode && rk===renkoMode) return;
-    chartMode=m; renkoMode=rk;
-    const t=activeTab(); t.mode=m; t.rk=rk;
+    const rk = mode==='renko', bl = mode==='blocks', m = (rk||bl) ? 'candles' : mode;
+    if(m===chartMode && rk===renkoMode && bl===blockMode) return;
+    chartMode=m; renkoMode=rk; blockMode=bl;
+    const t=activeTab(); t.mode=m; t.rk=rk; t.bl=bl;
     persistChartPrefs(); renderChartCtrl(); switchChartView();
 }
 function setBrickSize(s){
@@ -3716,7 +3776,7 @@ function layoutAOBands(list){
 ════════════════════════════════════════════ */
 function updateChartData(forceEnd=false){
     const V = VD();
-    if(!chart||!V.prices.length)return;
+    if(!chart||!V.prices.length||chart.data.datasets.length<3)return;
     const candle = chartMode==='candles';
     const n = V.prices.length;
     const winStart = Math.max(0, n - INDICATOR_WINDOW);
@@ -3828,7 +3888,7 @@ const SMOOTH = { on:true, xTau:110, yTau:650, tipMs:240, pingMs:600 };
 const _anim = { raf:0, last:0, gap:14, busy:false, ox:0, ot0:0, key:'', primed:false, lastIdx:-1, lastEp:null, tipT0:0, y:null };
 let _tip = null, _scrollOn = false;
 
-function _smoothKey(){ return currentSymbol+'|'+chartMode+'|'+candleTF+(renkoMode?'|rk'+brickSize:''); }
+function _smoothKey(){ return currentSymbol+'|'+chartMode+'|'+candleTF+(renkoMode?'|rk'+brickSize:'')+(blockMode?'|bl':''); }
 function _curOff(now){
     if(!_anim.ox) return 0;
     const o=_anim.ox*Math.exp(-(now-_anim.ot0)/SMOOTH.xTau);
@@ -4412,6 +4472,8 @@ let _lastTickReceivedAt = 0;   // dernière donnée reçue (tick OU historique) 
 let _lastLiveTickAt = 0;       // dernier tick LIVE du marché actif — sert à savoir si le temps réel est vivant
 let _lastTickSrc = '';
 let _tickWatchdog = null;
+let _lastWsInfo = '';
+let _lastResub = 0;
 let publicPollTimer = null;
 const PUBLIC_POLL_MS = 3000;
 const TICKS_REQ_ID = 700;
@@ -4504,6 +4566,7 @@ function connectChartWS(){
         const d=JSON.parse(evt.data);
         if(d.error){
             console.warn('[Deriv WS] ERREUR reçue —', d.error.code, ':', d.error.message, d);
+            _lastWsInfo = 'ERREUR '+d.error.code+' : '+d.error.message+' (req '+d.req_id+')';
             if(d.req_id===ROI_REQ_ID) handleROIError(d);
             if(d.req_id===TICKS_REQ_ID){
                 console.warn('[Deriv WS] ticks live refusés sur le canal public — repli sur le canal du compte / historique.');
@@ -4536,6 +4599,7 @@ function connectChartWS(){
     };
     wsChart.onclose=(ev)=>{
         console.warn('[Deriv WS] connexion fermée, code:', ev?.code, 'reason:', ev?.reason);
+        _lastWsInfo = 'WS fermé, code '+(ev&&ev.code)+' '+(ev&&ev.reason||'');
         if(wsChart && wsChart._timeTimer) clearInterval(wsChart._timeTimer);
         setChartStatus(false);
         setTimeout(connectChartWS,4000);
@@ -4549,7 +4613,8 @@ function updateLiveStatus(){
     const t=document.getElementById('status-text');
     if(!t || !wsChart || wsChart.readyState!==WebSocket.OPEN) return;
     const live = Date.now()-_lastLiveTickAt < 8000;
-    t.innerText = live ? 'Connect' : 'Aucun tick…';
+   t.innerText = live ? 'Connect' : 'Aucun tick…';
+    t.title = 'marché actif='+currentSymbol+' | abonnés='+[...subscribedPublic].join(',')+' | onglets='+openTabSymbols().join(',')+' | '+(_lastWsInfo||'aucune erreur reçue');
     t.style.color = live ? 'var(--green)' : 'var(--orange)';
 }
 if(_tickWatchdog) clearInterval(_tickWatchdog);
@@ -4558,6 +4623,14 @@ _tickWatchdog = setInterval(()=>{
     if(wsChart.readyState===WebSocket.OPEN && _lastTickReceivedAt>0 && (Date.now()-_lastTickReceivedAt) > 20000){
         console.warn('[Deriv WS] Aucune donnée depuis 20s — reconnexion forcée.');
         connectChartWS();
+    }
+    if(wsChart.readyState===WebSocket.OPEN && Date.now()-_lastLiveTickAt > 15000 && Date.now()-_lastResub > 15000){
+        _lastResub = Date.now();
+        console.warn('[Deriv WS] Aucun tick live depuis 15s — nouvel abonnement.');
+        try{ wsChart.send(JSON.stringify({forget_all:'ticks'})); }catch(e){}
+        subscribedPublic.clear();
+        Object.keys(tickSubIds).forEach(k=>delete tickSubIds[k]);
+        openTabSymbols().forEach(sym=>subscribePublicTicks(sym));
     }
     updateLiveStatus();
 }, 5000);
@@ -4960,7 +5033,7 @@ function exportTicksHTML(){
     const data = {
         symbol: currentSymbol, name: mk ? mk.name : currentSymbol, exportedAt: Date.now(),
         epochs, prices: map(P,4), series,
-        mode: candle ? 'candles' : 'ticks', tf: candleTF, rk: renkoMode ? brickSize : 0,
+        mode: candle ? 'candles' : 'ticks', tf: candleTF, rk: renkoMode ? brickSize : 0, bl: blockMode ? 1 : 0,
         opens: candle ? map(V.opens,4) : null, highs: candle ? map(V.highs,4) : null, lows: candle ? map(V.lows,4) : null,
         rawE: ticksData.epochs.slice(),
         rawP: ticksData.prices.map(v=>+(+v).toFixed(4)),
@@ -4974,7 +5047,7 @@ function exportTicksHTML(){
     const url = URL.createObjectURL(blob);
     const pad = x => String(x).padStart(2,'0');
     const now = new Date();
-    const fname = 'unitie_'+(candle?(renkoMode?'renko'+brickSize+'_'+candleTF+'s':'candles'+candleTF+'s'):'ticks')+'_'+currentSymbol+'_'+now.getFullYear()+pad(now.getMonth()+1)+pad(now.getDate())+'_'+pad(now.getHours())+pad(now.getMinutes())+pad(now.getSeconds())+'.html';
+    const fname = 'unitie_'+(candle?(blockMode?'blocks'+candleTF+'t':(renkoMode?'renko'+brickSize+'_'+candleTF+'s':'candles'+candleTF+'s')):'ticks')+'_'+currentSymbol+'_'+now.getFullYear()+pad(now.getMonth()+1)+pad(now.getDate())+'_'+pad(now.getHours())+pad(now.getMinutes())+pad(now.getSeconds())+'.html';
     const a = document.createElement('a');
     a.href = url; a.download = fname;
     document.body.appendChild(a); a.click(); a.remove();
@@ -5157,10 +5230,9 @@ function activateTab(id){
     const prev=activeTab(); if(prev && prev!==t){ prev.trendlines=trendlines; prev.hLines=hLines; }
         activeTabId=id; viewPending=true;
     viewWin=null;
-    if(prev && prev!==t){ prev.mode=chartMode; prev.tf=candleTF; prev.rk=renkoMode; prev.bk=brickSize; }
+    if(prev && prev!==t){ prev.mode=chartMode; prev.tf=candleTF; prev.rk=renkoMode; prev.bl=blockMode; prev.bk=brickSize; }
     t.mode=t.mode||'ticks'; t.tf=t.tf||5;
-    chartMode=t.mode; candleTF=t.tf; renkoMode=(!!t.rk && chartMode==='candles'); brickSize=t.bk||0.5; renderChartCtrl();
-    currentSymbol=marketByKey(t.key).symbol;
+    chartMode=t.mode; candleTF=t.tf; renkoMode=(!!t.rk && chartMode==='candles'); blockMode=(!!t.bl && chartMode==='candles' && !renkoMode); brickSize=t.bk||0.5; renderChartCtrl();
     ticksData=getMD(currentSymbol);
     trendlines=t.trendlines||(t.trendlines=[]); trendlineDraft=null; draggingHandle=null;
     hLines=t.hLines||(t.hLines=[]); hlHover=null; hlDrag=null;
@@ -5188,7 +5260,7 @@ function activateTab(id){
 function addTab(key){
     if(tabs.length>=MAX_TABS){ menuNote('mkt-count','Limite de '+MAX_TABS+' onglets atteinte',true); return false; }
     const src=activeTab();
-    const t={id:newTabId(), key, trendlines:[], mode:(src?src.mode:chartMode)||'ticks', tf:(src?src.tf:candleTF)||5, rk:(src?!!src.rk:renkoMode), bk:(src?src.bk:brickSize)||0.5, inds:(src?src.inds:[]).map(i=>{ const n=newInd(i.type,i.p); n.hidden=!!i.hidden; return n; })};
+    const t={id:newTabId(), key, trendlines:[], mode:(src?src.mode:chartMode)||'ticks', tf:(src?src.tf:candleTF)||5, rk:(src?!!src.rk:renkoMode), bl:(src?!!src.bl:blockMode), bk:(src?src.bk:brickSize)||0.5, inds:(src?src.inds:[]).map(i=>{ const n=newInd(i.type,i.p); n.hidden=!!i.hidden; return n; })};
     tabs.push(t);
     const sym=marketByKey(key).symbol, md=getMD(sym);
     if(!md.prices.length) requestHistory(sym);
@@ -6056,7 +6128,7 @@ async function bootUnitie(){
     initAcctMenu(); initChartCtrl();
     showCachedAccount();
     fetchActiveStepSymbolsAndInit();
-    await loadTicksCache(openTabSymbols());   // ticks sauvegardés : le graphique s'affiche tout de suite
+    await Promise.race([loadTicksCache(openTabSymbols()), new Promise(r=>setTimeout(r,2500))]);   // ticks sauvegardés : le graphique s'affiche tout de suite
     activateTab(activeTab().id);
 
     /* ── Restaurer stats ── */
