@@ -996,6 +996,22 @@ function clamp(){
   view.s=s;view.e=s+span;
 }
 function goEnd(span){span=span||220;view.e=N-1+8;view.s=view.e-span;clamp();}
+/* garde la position et le zoom quand on change de time-frame / mode */
+function vwSave(){
+  var n=N,i,c;
+  if(!n||!D.epochs||!D.epochs.length)return null;
+  c=(view.s+view.e)/2;i=Math.max(0,Math.min(n-1,Math.round(c)));
+  return {ep:D.epochs[i],sp:view.e-view.s,n:n,end:view.e>=n-1+7};
+}
+function vwRestore(k){
+  var sp,lo,hi,m,E=D.epochs;
+  if(!k||k.ep==null||!N){goEnd(220);return;}
+  sp=k.sp*N/Math.max(1,k.n);
+  if(k.end){view.e=N-1+8;view.s=view.e-sp;clamp();return;}
+  lo=0;hi=N-1;
+  while(lo<hi){m=(lo+hi)>>1;if(E[m]<k.ep)lo=m+1;else hi=m;}
+  view.s=lo-sp/2;view.e=lo+sp/2;clamp();
+}
 function sync(){var sp=view.e-view.s;var rng=HI-LO-sp;$('sl').value=rng>0?Math.round((view.s-LO)/rng*1000):0;}
 function render(){if(raf)return;raf=requestAnimationFrame(function(){raf=0;draw();});}
 function fit(){
@@ -1628,12 +1644,13 @@ function okSet(){
 function setView(m){
   if(m===D.mode)return;
   if(RP.pick||RP.on)rpExit();
+  var VK=vwSave();
   TC.t=[];TC.draft=null;if(m==='ticks'){D.mode='ticks';D.epochs=RAWE;D.prices=RAWP;D.opens=null;D.highs=null;D.lows=null;}
   else{D.mode='candles';D.epochs=DC.epochs;D.prices=DC.prices;D.opens=DC.opens;D.highs=DC.highs;D.lows=DC.lows;}
   NA=D.prices.length;setN(NA);
   TICKMODE=(D.mode==='candles'&&NA>1&&NT>1&&NT===RAWP.length);
   D.series.forEach(vRecalc);
-  hover=null;goEnd(220);setHead();updMb();render();
+  hover=null;vwRestore(VK);setHead();updMb();render();
 }
 function updMb(){
   mb.textContent=D.mode==='ticks'?'\u21c4 Bougies '+D.tf+'s':'\u21c4 Ticks';
@@ -1943,6 +1960,7 @@ function setTF(tf,rk,bl,am,kz){
   if(tf===0){rk=0;bl=0;am='';}
   if(tf===(D.mode==='ticks'?0:D.tf)&&rk===(D.rk||0)&&bl===(D.bl||0)&&am===(D.am||'')&&(!am||kz===D.kz))return;
   if(RP.pick||RP.on)rpExit();
+  var VK=vwSave();
   if(tf===0){
     D.mode='ticks';D.rk=0;D.bl=0;D.am='';D.kt0=null;D.kt1=null;D.ksw=null;D.epochs=RAWE;D.prices=RAWP;D.opens=null;D.highs=null;D.lows=null;
   }else{
@@ -1957,7 +1975,7 @@ function setTF(tf,rk,bl,am,kz){
   TICKMODE=(D.mode==='candles'&&!D.rk&&!D.am&&NA>1&&NT>1&&NT===RAWP.length);
   D.series.forEach(vRecalc);
   if(typeof TC!=='undefined'){TC.t=[];TC.draft=null;TC.hovI=null;}   /* les tracés (Chart Tools) sont accrochés à des points précis */
-  hover=null;goEnd(220);setHead();syncSel();render();
+  hover=null;vwRestore(VK);setHead();syncSel();render();
 }
 var tfCss=document.createElement('style');
 tfCss.textContent='#tfsel{background:#1c2030;border:1px solid #2f3650;color:#c8cdd8;border-radius:6px;padding:6px 8px;font-size:11px;font-weight:600;cursor:pointer;outline:none}#tfsel:focus{border-color:#3d7eff}#tfsel option{background:#141720;color:#c8cdd8}';
