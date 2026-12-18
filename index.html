@@ -4472,6 +4472,7 @@ let _lastTickReceivedAt = 0;   // dernière donnée reçue (tick OU historique) 
 let _lastLiveTickAt = 0;       // dernier tick LIVE du marché actif — sert à savoir si le temps réel est vivant
 let _lastTickSrc = '';
 let _tickWatchdog = null;
+let _lastResub = 0;
 let publicPollTimer = null;
 const PUBLIC_POLL_MS = 3000;
 const TICKS_REQ_ID = 700;
@@ -4618,6 +4619,14 @@ _tickWatchdog = setInterval(()=>{
     if(wsChart.readyState===WebSocket.OPEN && _lastTickReceivedAt>0 && (Date.now()-_lastTickReceivedAt) > 20000){
         console.warn('[Deriv WS] Aucune donnée depuis 20s — reconnexion forcée.');
         connectChartWS();
+    }
+    if(wsChart.readyState===WebSocket.OPEN && Date.now()-_lastLiveTickAt > 15000 && Date.now()-_lastResub > 15000){
+        _lastResub = Date.now();
+        console.warn('[Deriv WS] Aucun tick live depuis 15s — nouvel abonnement.');
+        try{ wsChart.send(JSON.stringify({forget_all:'ticks'})); }catch(e){}
+        subscribedPublic.clear();
+        Object.keys(tickSubIds).forEach(k=>delete tickSubIds[k]);
+        openTabSymbols().forEach(sym=>subscribePublicTicks(sym));
     }
     updateLiveStatus();
 }, 5000);
