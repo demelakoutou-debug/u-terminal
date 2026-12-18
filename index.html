@@ -4472,6 +4472,7 @@ let _lastTickReceivedAt = 0;   // dernière donnée reçue (tick OU historique) 
 let _lastLiveTickAt = 0;       // dernier tick LIVE du marché actif — sert à savoir si le temps réel est vivant
 let _lastTickSrc = '';
 let _tickWatchdog = null;
+let _lastWsInfo = '';
 let _lastResub = 0;
 let publicPollTimer = null;
 const PUBLIC_POLL_MS = 3000;
@@ -4565,6 +4566,7 @@ function connectChartWS(){
         const d=JSON.parse(evt.data);
         if(d.error){
             console.warn('[Deriv WS] ERREUR reçue —', d.error.code, ':', d.error.message, d);
+            _lastWsInfo = 'ERREUR '+d.error.code+' : '+d.error.message+' (req '+d.req_id+')';
             if(d.req_id===ROI_REQ_ID) handleROIError(d);
             if(d.req_id===TICKS_REQ_ID){
                 console.warn('[Deriv WS] ticks live refusés sur le canal public — repli sur le canal du compte / historique.');
@@ -4597,6 +4599,7 @@ function connectChartWS(){
     };
     wsChart.onclose=(ev)=>{
         console.warn('[Deriv WS] connexion fermée, code:', ev?.code, 'reason:', ev?.reason);
+        _lastWsInfo = 'WS fermé, code '+(ev&&ev.code)+' '+(ev&&ev.reason||'');
         if(wsChart && wsChart._timeTimer) clearInterval(wsChart._timeTimer);
         setChartStatus(false);
         setTimeout(connectChartWS,4000);
@@ -4610,7 +4613,8 @@ function updateLiveStatus(){
     const t=document.getElementById('status-text');
     if(!t || !wsChart || wsChart.readyState!==WebSocket.OPEN) return;
     const live = Date.now()-_lastLiveTickAt < 8000;
-    t.innerText = live ? 'Connect' : 'Aucun tick…';
+   t.innerText = live ? 'Connect' : 'Aucun tick…';
+    t.title = 'marché actif='+currentSymbol+' | abonnés='+[...subscribedPublic].join(',')+' | onglets='+openTabSymbols().join(',')+' | '+(_lastWsInfo||'aucune erreur reçue');
     t.style.color = live ? 'var(--green)' : 'var(--orange)';
 }
 if(_tickWatchdog) clearInterval(_tickWatchdog);
