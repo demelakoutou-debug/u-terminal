@@ -1314,6 +1314,26 @@ window.addEventListener('orientationchange',function(){setTimeout(fit,200);});
 var RP={on:false,pick:false,pickIdx:null,playing:false,speed:1,timer:0,part:null,t:0};
 var RAWE=D.rawE||[], RAWP=D.rawP||[], NT=RAWE.length;
 var TICKMODE=(D.mode==='candles' && !D.rk && !D.am && NA>1 && NT>1 && NT===RAWP.length);
+/* replay tick par tick pour Line Break / Kagi / Renko (comme dans UNiTie) : LBC = bougies brutes du time-frame */
+var LBC=null;
+function altBuildV(C){return D.am==='lb'?lbBuildV(C):(D.am==='kagi'?kgBuildV(C,D.kz):rkBuildV(C,D.rk));}
+function altOn(){return !!LBC&&D.mode==='candles'&&!!(D.am||D.rk)&&NT>1&&NT===RAWP.length;}
+function altFirst(c){var t0=LBC.e[Math.min(c,LBC.e.length-1)],lo=0,hi=NT;while(lo<hi){var m=(lo+hi)>>1;if(RAWE[m]<t0)lo=m+1;else hi=m;}return lo;}
+function altCandleOf(ep){var lo=0,hi=LBC.e.length-1,r=0;while(lo<=hi){var m=(lo+hi)>>1;if(LBC.e[m]<=ep){r=m;lo=m+1;}else hi=m-1;}return r;}
+function altLastOf(ep){var c=altCandleOf(ep);return c>=LBC.e.length-1?NT-1:altFirst(c+1)-1;}
+function rpApplyAlt(A){
+  D.epochs=A.e;D.prices=A.c;D.opens=A.o;D.highs=A.h;D.lows=A.l;D.kt0=A.t0||null;D.kt1=A.t1||null;D.ksw=A.sw||null;
+  NA=D.prices.length;setN(NA);D.series.forEach(vRecalc);
+}
+function rpSetAlt(t){
+  t=Math.max(rpMin(),Math.min(NT-1,t));
+  var k=altCandleOf(RAWE[t]),A=altBuildV({e:LBC.e.slice(0,k+1),c:LBC.c.slice(0,k).concat([RAWP[t]])});
+  if(!A.c.length)return;
+  rpApplyAlt(A);RP.alt=true;RP.t=t;
+  var sp=view.e-view.s;view.e=N-1+8;view.s=view.e-sp;clamp();
+  hover=null;render();
+}
+if(D.mode==='candles'&&(D.am||D.rk)&&NT>1&&NT===RAWP.length)LBC=tfBuild(D.tf);
 var RP_SP=[-4,-3,-2,1,2,3,4];
 function setN(n){N=n;HI=N+10;}
 var IC={
@@ -1366,10 +1386,11 @@ function rpCandleOfEpoch(ep){
   return r;
 }
 function rpLastTickOfCandle(c){ return c>=NA-1 ? NT-1 : rpFirstTick(c+1)-1; }
-function rpCur(){ return TICKMODE ? RP.t : N-1; }
-function rpMax(){ return TICKMODE ? NT-1 : NA-1; }
-function rpMin(){ return TICKMODE ? rpFirstTick(1) : 1; }
+function rpCur(){ return (TICKMODE||altOn()) ? RP.t : N-1; }
+function rpMax(){ return (TICKMODE||altOn()) ? NT-1 : NA-1; }
+function rpMin(){ return TICKMODE ? rpFirstTick(1) : (altOn() ? altFirst(1) : 1); }
 function rpRestore(){
+  if(RP.alt){ RP.alt=false; rpApplyAlt(altBuildV(LBC)); }
   if(RP.part){ var q=RP.part; D.highs[q.k]=q.h; D.lows[q.k]=q.l; D.prices[q.k]=q.c; rpIndRestore(q.k); RP.part=null; }
 }
 function rpSetTick(t){
@@ -1386,6 +1407,7 @@ function rpSetTick(t){
 }
 function rpSetEnd(e){
   if(TICKMODE){ rpSetTick(e); return; }
+  if(altOn()){ rpSetAlt(e); return; }
   e=Math.max(1,Math.min(NA-1,e));
   setN(e+1);
   var sp=view.e-view.s;view.e=N-1+8;view.s=view.e-sp;clamp();
@@ -1405,7 +1427,7 @@ function rpExit(){
 function rpConfirm(cx){
   var idx=Math.max(1,Math.min(NA-1,rpIdxAt(cx)));
   RP.pick=false;RP.pickIdx=null;RP.on=true;RP.playing=false;
-  rpSetEnd(TICKMODE?rpLastTickOfCandle(idx):idx);rpUi();
+  rpSetEnd(TICKMODE?rpLastTickOfCandle(idx):(altOn()?altLastOf(D.epochs[idx]):idx));rpUi();
 }
 function rpLoop(){
   clearTimeout(RP.timer);
@@ -1602,10 +1624,10 @@ function buildTg(){
   });
 }
 function reAll(list){
-  var keep=(RP.on&&TICKMODE)?RP.t:-1;
+  var keep=(RP.on&&(TICKMODE||altOn()))?RP.t:-1;
   rpRestore();
   list.forEach(vRecalc);
-  if(keep>=0)rpSetTick(keep);else render();
+  if(keep>=0){if(altOn())rpSetAlt(keep);else rpSetTick(keep);}else render();
 }
 function mrow(lbl,inner){return '<div class="vm-row"><label>'+lbl+'</label>'+inner+'</div>';}
 function openSet(s){
@@ -1962,9 +1984,9 @@ function setTF(tf,rk,bl,am,kz){
   if(RP.pick||RP.on)rpExit();
   var VK=vwSave();
   if(tf===0){
-    D.mode='ticks';D.rk=0;D.bl=0;D.am='';D.kt0=null;D.kt1=null;D.ksw=null;D.epochs=RAWE;D.prices=RAWP;D.opens=null;D.highs=null;D.lows=null;
+    LBC=null;D.mode='ticks';D.rk=0;D.bl=0;D.am='';D.kt0=null;D.kt1=null;D.ksw=null;D.epochs=RAWE;D.prices=RAWP;D.opens=null;D.highs=null;D.lows=null;
   }else{
-    D.bl=bl;var C=tfBuild(tf);
+    D.bl=bl;var C=tfBuild(tf);LBC=(rk>0||am)?C:null;
     if(rk>0)C=rkBuildV(C,rk);
     else if(am==='kagi')C=kgBuildV(C,kz);
     else if(am==='lb')C=lbBuildV(C);
