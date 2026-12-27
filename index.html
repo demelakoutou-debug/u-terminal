@@ -1949,7 +1949,7 @@ function rpInd(k){
   });
 }
 /* ═════ TIME-FRAMES HORS LIGNE : on change de time-frame à partir des ticks exportés ═════ */
-var TFL1=[3,5,8,10,15,25,30,60],TFL2=[4,6,9,12,16,20,31,61];
+var TFL1=[3,5,8,10,15,25,30,60],TFL2=[4,6,7,9,12,16,20,31,61];
 function tfName(s){if(D.bl)return s+' ticks';return s===60?'1m':(s===61?'1m1s':s+'sec');}
 /* reconstruit les bougies d'un time-frame (même règle que l'app : tranches alignées sur l'heure serveur) */
 function blkBuild(n){
@@ -2501,7 +2501,7 @@ const MAX_CANDLES = 2500;
 const TF_LIST = [
     {s:3,l:'3sec'},{s:5,l:'5sec'},{s:8,l:'8sec'},{s:10,l:'10sec'},{s:15,l:'15sec'},{s:25,l:'25sec'},{s:30,l:'30sec'},{s:60,l:'1m'},
     {sep:true},
-    {s:4,l:'4sec'},{s:6,l:'6sec'},{s:9,l:'9sec'},{s:12,l:'12sec'},{s:16,l:'16sec'},{s:20,l:'20sec'},{s:31,l:'31sec'},{s:61,l:'1m1s'}
+    {s:4,l:'4sec'},{s:6,l:'6sec'},{s:7,l:'7sec'},{s:9,l:'9sec'},{s:12,l:'12sec'},{s:16,l:'16sec'},{s:20,l:'20sec'},{s:31,l:'31sec'},{s:61,l:'1m1s'}
 ];
 const candleCache = {};
 /* ═════ RENKO : briques construites sur les clôtures des bougies du time-frame choisi ═════ */
