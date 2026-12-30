@@ -6924,8 +6924,9 @@ async function bpCapture(){
     const st=document.getElementById('bp-stage'); if(!st) return;
     st.style.userSelect='none'; st.style.webkitUserSelect='none';    // pas de texte sélectionné par le double-clic
     st.addEventListener('dblclick',e=>{
-        if(!e.target.closest('#bp-big,#bp-name,#bp-sub,#bp-tip,#bp-req,#bp-reqv')) return;
+         if(!e.target.closest('#bp-big,#bp-name,#bp-sub,#bp-tip,#bp-req,#bp-reqv')) return;
         e.preventDefault();
+        if(bpSel>bpLevel) return;   // badge pas encore débloqué : pas de capture
         bpCapture().catch(err=>console.warn('[Capture badge]',err));
     });
 })();
