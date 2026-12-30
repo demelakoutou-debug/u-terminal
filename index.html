@@ -5555,6 +5555,7 @@ function renderIndicatorList(){
              + '<button class="ind-gear" data-gear="'+i.uid+'" title="Paramètres">⚙</button>'
              + '<button class="ind-x" data-x="'+i.uid+'" title="Fermer cet indicateur">×</button></span></div>';
     }).join('');
+    applyIndHide();   // remet à jour la position de CANDLES / time-frame selon qu'il reste des indicateurs ou non
 }
 function toggleIndVisibility(uid){
     const inst=findInd(uid); if(!inst) return;
@@ -5575,7 +5576,7 @@ function applyIndHide(){
     const l=document.getElementById('ind-list'), b=document.getElementById('ind-hide');
     const img=document.getElementById('ind-hide-img');
     if(l) l.classList.toggle('hidden', indHidden);
-    const cc=document.getElementById('chart-ctrl'); if(cc) cc.classList.toggle('shifted', indHidden);
+    const cc=document.getElementById('chart-ctrl'); if(cc) cc.classList.toggle('shifted', indHidden || activeInds().length===0);
     if(b) b.classList.toggle('active', indHidden);
     if(img) img.src = indHidden ? LOGOS.eyeClose : LOGOS.eyeOpen;
 }
